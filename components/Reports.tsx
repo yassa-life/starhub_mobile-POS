@@ -1,14 +1,19 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAll } from "@/lib/supabase/fetchAll";
+import Notice from "@/components/Notice";
+import { dateTime, money } from "@/lib/format";
 
-type Line = { invoice_no: string; channel: string; created_at: string; name: string; qty: number; unit_price: number;
+type Line = { item_id: string; invoice_no: string; channel: string; created_at: string; name: string; qty: number; unit_price: number;
   declared_cost: number; revenue: number; declared_profit: number; real_cost?: number; real_profit?: number };
 
 // local-date helpers (shop timezone), so day/month boundaries are not shifted by UTC
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const localStart = (y: number, m: number, d: number) => new Date(y, m, d).toISOString();
+const CHANNEL: Record<string, string> = { store: "In-store", online: "Online" };
+const SHOWN = 500; // totals and exports always use every row
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 export default function Reports({ admin }: { admin: boolean }) {
@@ -22,6 +27,8 @@ export default function Reports({ admin }: { admin: boolean }) {
   const [to, setTo] = useState(iso(now));
   const [channel, setChannel] = useState("all");
   const [rows, setRows] = useState<Line[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
   const latest = useRef(0); // ignore responses from superseded requests
 
   // returns [inclusive start, exclusive end] as ISO instants of local midnights
@@ -29,18 +36,21 @@ export default function Reports({ admin }: { admin: boolean }) {
     if (mode === "day") { const [y, m, d] = day.split("-").map(Number); return [localStart(y, m - 1, d), localStart(y, m - 1, d + 1)]; }
     if (mode === "month") { const [y, m] = month.split("-").map(Number); return [localStart(y, m - 1, 1), localStart(y, m, 1)]; }
     if (mode === "year") return [localStart(Number(year), 0, 1), localStart(Number(year) + 1, 0, 1)];
-    const [fy, fm, fd] = from.split("-").map(Number), [ty, tm, td] = to.split("-").map(Number);
+    const [[fy, fm, fd], [ty, tm, td]] = [from, to].sort().map(s => s.split("-").map(Number));
     return [localStart(fy, fm - 1, fd), localStart(ty, tm - 1, td + 1)];
   }, [mode, day, month, year, from, to]);
 
   const load = useCallback(async () => {
     const [a, b] = range();
     const view = admin ? "report_lines_real" : "report_lines";
-    let q = sb.schema("orders").from(view).select("*").gte("created_at", a).lt("created_at", b).order("created_at");
-    if (channel !== "all") q = q.eq("channel", channel);
     const id = ++latest.current;
-    const { data } = await q;
-    if (id === latest.current) setRows((data ?? []) as Line[]);
+    setLoading(true);
+    const { data, error } = await fetchAll<Line>((x, y) => {
+      const q = sb.schema("orders").from(view).select("*").gte("created_at", a).lt("created_at", b);
+      return (channel === "all" ? q : q.eq("channel", channel)).order("created_at").order("item_id").range(x, y);
+    });
+    if (id !== latest.current) return;
+    setRows(data); setErr(error ? `Could not load the report: ${error.message}` : ""); setLoading(false);
   }, [sb, admin, range, channel]);
   useEffect(() => { load(); }, [load]);
 
@@ -60,39 +70,53 @@ export default function Reports({ admin }: { admin: boolean }) {
     a.download = `sales-${kind}-${iso(new Date(range()[0]))}.csv`; a.click();
   }
 
+  // a cleared date box sends "", which is not a valid period, so keep the last one
+  const pick = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => { if (e.target.value) set(e.target.value); };
+
   return (
     <div className="space-y-4">
-      <div className="card flex flex-wrap gap-2 items-end text-sm">
-        <select className="input !w-32" value={mode} onChange={e => setMode(e.target.value as typeof mode)}>
-          <option value="day">Day</option><option value="month">Month</option><option value="year">Year</option><option value="range">Range</option></select>
-        {mode === "day" && <input className="input !w-40" type="date" value={day} onChange={e => setDay(e.target.value)} />}
-        {mode === "month" && <input className="input !w-40" type="month" value={month} onChange={e => setMonth(e.target.value)} />}
-        {mode === "year" && <input className="input !w-28" type="number" value={year} onChange={e => setYear(e.target.value)} />}
-        {mode === "range" && <><input className="input !w-40" type="date" value={from} onChange={e => setFrom(e.target.value)} />
-          <input className="input !w-40" type="date" value={to} onChange={e => setTo(e.target.value)} /></>}
-        <select className="input !w-32" value={channel} onChange={e => setChannel(e.target.value)}>
-          <option value="all">All channels</option><option value="store">In-store</option><option value="online">Online</option></select>
-        <button className="btn-ghost" onClick={() => exportCsv("declared")}>Export (standard)</button>
-        {admin && <button className="btn" onClick={() => exportCsv("real")}>Export (real profit)</button>}
+      <h1>Sales report</h1>
+      <div className="card flex flex-wrap gap-3 items-end">
+        <label className="field">Period<select className="input" value={mode} onChange={e => setMode(e.target.value as typeof mode)}>
+          <option value="day">Day</option><option value="month">Month</option><option value="year">Year</option><option value="range">Date range</option></select></label>
+        {mode === "day" && <label className="field">Day<input className="input" type="date" value={day} onChange={pick(setDay)} /></label>}
+        {mode === "month" && <label className="field">Month<input className="input" type="month" value={month} onChange={pick(setMonth)} /></label>}
+        {mode === "year" && <label className="field">Year<select className="input" value={year} onChange={e => setYear(e.target.value)}>
+          {Array.from({ length: 10 }, (_, i) => now.getFullYear() - i).map(y => <option key={y}>{y}</option>)}</select></label>}
+        {mode === "range" && <><label className="field">From<input className="input" type="date" value={from} onChange={pick(setFrom)} /></label>
+          <label className="field">To<input className="input" type="date" value={to} onChange={pick(setTo)} /></label></>}
+        <label className="field">Channel<select className="input" value={channel} onChange={e => setChannel(e.target.value)}>
+          <option value="all">All channels</option><option value="store">In-store</option><option value="online">Online</option></select></label>
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
+          <button className="btn-ghost" disabled={loading || !rows.length} onClick={() => exportCsv("declared")}>Export (standard)</button>
+          {admin && <button className="btn-ghost" disabled={loading || !rows.length} onClick={() => exportCsv("real")}>Export (real profit)</button>}
+        </div>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="Revenue" v={revenue} />
-        <Stat label="Profit (standard)" v={declaredProfit} />
-        {admin && <Stat label="Profit (real)" v={realProfit} />}
-        {admin && <Stat label="Real minus standard profit" v={realProfit - declaredProfit} />}
+      <Notice msg={err ? { kind: "error", text: err } : null}><button className="btn-ghost" onClick={load}>Try again</button></Notice>
+      <div className={"grid grid-cols-2 gap-3 " + (admin ? "lg:grid-cols-4" : "")} aria-busy={loading}>
+        <Stat label="Revenue" v={revenue} hide={loading || !!err} />
+        <Stat label="Profit (standard)" v={declaredProfit} hide={loading || !!err} />
+        {admin && <Stat label="Profit (real)" v={realProfit} hide={loading || !!err} />}
+        {admin && <Stat label="Real minus standard profit" v={realProfit - declaredProfit} hide={loading || !!err} />}
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr>{["Invoice", "Channel", "Item", "Qty", "Price", "Cost", "Profit"].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
-          <tbody>{rows.map((r, i) => (
-            <tr key={i}><td className="td">{r.invoice_no}</td><td className="td">{r.channel}</td><td className="td">{r.name}</td>
-              <td className="td">{r.qty}</td><td className="td">{Number(r.unit_price).toFixed(2)}</td>
-              <td className="td">{Number(r.declared_cost).toFixed(2)}</td><td className="td">{Number(r.declared_profit).toFixed(2)}</td></tr>))}</tbody>
+          <thead><tr>{["Invoice", "Date", "Channel", "Item"].map(h => <th key={h} className="th">{h}</th>)}
+            {["Qty", "Price", "Cost (standard)", "Profit (standard)", ...(admin ? ["Profit (real)"] : [])].map(h => <th key={h} className="th num">{h}</th>)}</tr></thead>
+          <tbody>{rows.slice(-SHOWN).reverse().map(r => (
+            <tr key={r.item_id}><td className="td whitespace-nowrap">{r.invoice_no}</td><td className="td whitespace-nowrap">{dateTime(r.created_at)}</td>
+              <td className="td">{CHANNEL[r.channel]}</td><td className="td">{r.name}</td>
+              <td className="td num">{r.qty}</td><td className="td num">{money(r.unit_price)}</td>
+              <td className="td num">{money(r.declared_cost)}</td><td className="td num">{money(r.declared_profit)}</td>
+              {admin && <td className="td num">{money(r.real_profit ?? 0)}</td>}</tr>))}</tbody>
         </table>
+        {loading && <p role="status" className="text-sm text-muted p-2">Loading…</p>}
+        {!loading && !err && !rows.length && <p className="text-sm text-muted p-2">No sales in this period</p>}
+        {rows.length > SHOWN && <p className="text-sm text-muted p-2">Showing the latest {SHOWN} of {rows.length} lines. Totals and exports include all of them</p>}
       </div>
     </div>
   );
 }
-const Stat = ({ label, v }: { label: string; v: number }) => (
-  <div className="card"><div className="text-xs text-slate-500">{label}</div><div className="text-xl font-semibold">{v.toFixed(2)}</div></div>
+const Stat = ({ label, v, hide }: { label: string; v: number; hide: boolean }) => (
+  <div className="card"><div className="text-sm text-muted">{label}</div><div className="text-xl font-semibold tabular-nums">{hide ? "–" : money(v)}</div></div>
 );
