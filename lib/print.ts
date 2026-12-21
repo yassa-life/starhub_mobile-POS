@@ -1,0 +1,12 @@
+/** Print an HTML fragment in a hidden iframe at a given paper width (mm). */
+export function printHtml(body: string, widthMm?: number, heightMm?: number) {
+  const f = document.createElement("iframe");
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  document.body.appendChild(f);
+  const page = widthMm && heightMm ? `@page{size:${widthMm}mm ${heightMm}mm;margin:0}` :
+    widthMm ? `@page{size:${widthMm}mm auto;margin:2mm}` : "";
+  f.contentDocument!.open();
+  f.contentDocument!.write(`<html><head><style>${page}body{margin:0}</style></head><body>${body}</body></html>`);
+  f.contentDocument!.close();
+  setTimeout(() => { f.contentWindow!.focus(); f.contentWindow!.print(); setTimeout(() => f.remove(), 2000); }, 300);
+}

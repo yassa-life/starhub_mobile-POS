@@ -245,7 +245,7 @@ end $$;
 
 -- internal: build a sale from [{product_id, qty}] using SERVER prices, decrement stock, snapshot costs
 create or replace function orders._build_sale(
-  items jsonb, ch orders.channel, st orders.sale_status, discount numeric, pay text,
+  items jsonb, ch orders.channel, st orders.sale_status, disc numeric, pay text,
   cname text, cphone text, cemail text, caddr text, note text, online_only boolean
 ) returns uuid
 language plpgsql security definer set search_path = '' as $$
@@ -275,8 +275,8 @@ begin
     insert into orders.sale_item_costs(sale_item_id, real_cost) values (iid, coalesce(rc, prod.declared_cost));
     sub := sub + q * prod.selling_price;
   end loop;
-  discount := least(greatest(coalesce(discount,0),0), sub);
-  update orders.sales set subtotal = sub, discount = discount, total = sub - discount where id = sid;
+  disc := least(greatest(coalesce(disc,0),0), sub);
+  update orders.sales set subtotal = sub, discount = disc, total = sub - disc where id = sid;
   return sid;
 end $$;
 revoke all on function orders._build_sale from public, anon, authenticated;
