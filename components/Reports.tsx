@@ -1,11 +1,14 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Line = { invoice_no: string; channel: string; created_at: string; name: string; qty: number; unit_price: number;
   declared_cost: number; revenue: number; declared_profit: number; real_cost?: number; real_profit?: number };
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+// local-date helpers (shop timezone), so day/month boundaries are not shifted by UTC
+const pad = (n: number) => String(n).padStart(2, "0");
+const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const localStart = (y: number, m: number, d: number) => new Date(y, m, d).toISOString();
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 export default function Reports({ admin }: { admin: boolean }) {
@@ -19,12 +22,15 @@ export default function Reports({ admin }: { admin: boolean }) {
   const [to, setTo] = useState(iso(now));
   const [channel, setChannel] = useState("all");
   const [rows, setRows] = useState<Line[]>([]);
+  const latest = useRef(0); // ignore responses from superseded requests
 
+  // returns [inclusive start, exclusive end] as ISO instants of local midnights
   const range = useCallback((): [string, string] => {
-    if (mode === "day") return [day, iso(new Date(+new Date(day) + 864e5))];
-    if (mode === "month") { const [y, m] = month.split("-").map(Number); return [`${month}-01`, iso(new Date(Date.UTC(y, m, 1)))]; }
-    if (mode === "year") return [`${year}-01-01`, `${Number(year) + 1}-01-01`];
-    return [from, iso(new Date(+new Date(to) + 864e5))];
+    if (mode === "day") { const [y, m, d] = day.split("-").map(Number); return [localStart(y, m - 1, d), localStart(y, m - 1, d + 1)]; }
+    if (mode === "month") { const [y, m] = month.split("-").map(Number); return [localStart(y, m - 1, 1), localStart(y, m, 1)]; }
+    if (mode === "year") return [localStart(Number(year), 0, 1), localStart(Number(year) + 1, 0, 1)];
+    const [fy, fm, fd] = from.split("-").map(Number), [ty, tm, td] = to.split("-").map(Number);
+    return [localStart(fy, fm - 1, fd), localStart(ty, tm - 1, td + 1)];
   }, [mode, day, month, year, from, to]);
 
   const load = useCallback(async () => {
@@ -32,8 +38,9 @@ export default function Reports({ admin }: { admin: boolean }) {
     const view = admin ? "report_lines_real" : "report_lines";
     let q = sb.schema("orders").from(view).select("*").gte("created_at", a).lt("created_at", b).order("created_at");
     if (channel !== "all") q = q.eq("channel", channel);
+    const id = ++latest.current;
     const { data } = await q;
-    setRows((data ?? []) as Line[]);
+    if (id === latest.current) setRows((data ?? []) as Line[]);
   }, [sb, admin, range, channel]);
   useEffect(() => { load(); }, [load]);
 
@@ -45,12 +52,12 @@ export default function Reports({ admin }: { admin: boolean }) {
   function exportCsv(kind: "declared" | "real") {
     const head = ["Invoice", "Channel", "Date", "Item", "Qty", "Price", "Cost", "Revenue", "Profit"];
     const body = rows.map(r => kind === "real"
-      ? [r.invoice_no, r.channel, r.created_at, r.name, r.qty, r.unit_price, r.real_cost, r.revenue, r.real_profit]
-      : [r.invoice_no, r.channel, r.created_at, r.name, r.qty, r.unit_price, r.declared_cost, r.revenue, r.declared_profit]);
+      ? [r.invoice_no, r.channel, new Date(r.created_at).toLocaleString(), r.name, r.qty, r.unit_price, r.real_cost, r.revenue, r.real_profit]
+      : [r.invoice_no, r.channel, new Date(r.created_at).toLocaleString(), r.name, r.qty, r.unit_price, r.declared_cost, r.revenue, r.declared_profit]);
     const csv = [head, ...body].map(l => l.map(csvCell).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    a.download = `sales-${kind}-${range()[0]}.csv`; a.click();
+    a.download = `sales-${kind}-${iso(new Date(range()[0]))}.csv`; a.click();
   }
 
   return (
