@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import Notice from "@/components/Notice";
 
 export default function Login() {
   const router = useRouter();
@@ -17,18 +18,22 @@ export default function Login() {
     const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) { setErr(error.message); setBusy(false); return; }
     const { data: { user } } = await sb.auth.getUser();
-    const { data } = await sb.schema("app").from("profiles").select("role").eq("id", user!.id).single();
-    router.replace(data?.role === "cashier" ? "/pos" : "/admin");
+    const { data } = await sb.schema("app").from("profiles").select("role,active").eq("id", user!.id).maybeSingle();
+    if (!data?.active) {
+      await sb.auth.signOut();
+      setErr("This account is not active. Ask your administrator."); setBusy(false); return;
+    }
+    router.replace(data.role === "cashier" ? "/pos" : "/admin");
     router.refresh();
   }
 
   return (
-    <main className="min-h-screen grid place-items-center bg-slate-100 p-4">
-      <form onSubmit={submit} className="w-full max-w-sm bg-white rounded-xl shadow p-6 space-y-4">
-        <h1 className="text-xl font-semibold">Star Hub — Staff sign in</h1>
-        <input className="input" type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
-        <input className="input" type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} required />
-        {err && <p className="text-red-600 text-sm">{err}</p>}
+    <main className="min-h-screen grid place-items-center p-4">
+      <form onSubmit={submit} className="card w-full max-w-sm !p-6 space-y-4">
+        <h1>Star Hub staff sign in</h1>
+        <label className="field">Email<input className="input" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
+        <label className="field">Password<input className="input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
+        <Notice msg={err ? { kind: "error", text: err } : null} />
         <button className="btn w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
     </main>

@@ -1,11 +1,40 @@
 @import "tailwindcss";
 
-body { font-family: system-ui, sans-serif; color: #0f172a; }
-.input { width: 100%; border: 1px solid #cbd5e1; border-radius: .5rem; padding: .5rem .75rem; background: #fff; }
-.btn { background: #0f172a; color: #fff; border-radius: .5rem; padding: .5rem 1rem; font-weight: 500; cursor: pointer; }
-.btn:disabled { opacity: .5; }
-.btn-ghost { border: 1px solid #cbd5e1; border-radius: .5rem; padding: .5rem 1rem; background: #fff; cursor: pointer; }
-.card { background: #fff; border-radius: .75rem; box-shadow: 0 1px 3px rgb(0 0 0 / .1); padding: 1rem; }
-.th { text-align: left; padding: .5rem; font-weight: 600; border-bottom: 1px solid #e2e8f0; }
-.td { padding: .5rem; border-bottom: 1px solid #f1f5f9; }
+@theme {
+  --color-ink: #0f172a;
+  --color-muted: #526077;
+  --color-line: #dbe1e9;
+  --color-page: #f3f5f8;
+  --color-accent: #0f766e;
+  --color-accent-dark: #115e59;
+}
+
+/* in a layer, so Tailwind utilities on an element can override these */
+@layer components {
+  body { font-family: var(--font-geist-sans), system-ui, sans-serif; color: var(--color-ink); background: var(--color-page); }
+  h1 { font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; }
+  h2 { font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
+
+  .input { width: 100%; min-height: 2.75rem; border: 1px solid #94a3b8; border-radius: .5rem; padding: .5rem .75rem; background: #fff; font-size: 1rem; }
+  .input::placeholder { color: #64748b; }
+  .field { display: block; font-size: .875rem; font-weight: 500; }
+  .field > .input { margin-top: .25rem; font-weight: 400; }
+
+  .btn, .btn-ghost { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; border-radius: .5rem; padding: .5rem 1rem; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .15s; }
+  .btn { background: var(--color-accent); color: #fff; }
+  .btn:hover { background: var(--color-accent-dark); }
+  .btn-ghost { border: 1px solid #94a3b8; background: #fff; }
+  .btn-ghost:hover { background: #eef2f6; }
+  .btn-icon { width: 2.75rem; padding: 0; font-size: 1.25rem; }
+  .btn:disabled, .btn-ghost:disabled { opacity: .5; cursor: not-allowed; }
+
+  .card { position: relative; background: #fff; border: 1px solid var(--color-line); border-radius: .75rem; padding: 1rem; }
+  .th { text-align: left; padding: .5rem; font-weight: 500; color: var(--color-muted); border-bottom: 1px solid var(--color-line); white-space: nowrap; }
+  .td { padding: .5rem; border-bottom: 1px solid var(--color-line); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .badge { display: inline-block; border-radius: .25rem; padding: .125rem .5rem; font-size: .75rem; font-weight: 500; background: #e8edf3; color: #334155; white-space: nowrap; }
+
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+}
+
 @media print { .no-print { display: none !important; } body { background: #fff; } }

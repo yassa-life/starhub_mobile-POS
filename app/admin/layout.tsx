@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { requireRole } from "@/lib/auth/roles";
+import { requireRole, ROLE_LABEL } from "@/lib/auth/roles";
+import NavLinks from "@/components/NavLinks";
 import SignOut from "@/components/SignOut";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -7,22 +7,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const p = await requireRole(["super_admin", "admin", "cashier"]);
   const admin = p.role !== "cashier";
   const links = [
-    ...(admin ? [["/admin/products", "Products & Pricing"], ["/admin/stickers", "Stickers"], ["/admin/invoices", "Invoice design"]] : []),
-    ["/admin/orders", "Online orders"], ["/admin/reports", "Reports"],
+    ["/pos", "POS"], ["/admin/orders", "Online orders"], ["/admin/reports", "Reports"],
+    ...(admin ? [["/admin/products", "Products"], ["/admin/stickers", "Stickers"], ["/admin/invoices", "Invoice design"]] : []),
     ...(p.role === "super_admin" ? [["/admin/users", "Users"]] : []),
-    ["/pos", "POS"],
   ];
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="no-print bg-white shadow-sm px-4 py-2 flex items-center gap-4 flex-wrap">
-        <b>Star Hub</b>
-        <nav className="flex gap-3 flex-1 flex-wrap text-sm">
-          {links.map(([h, l]) => <Link key={h} href={h} className="hover:underline">{l}</Link>)}
-        </nav>
-        <span className="text-sm text-slate-500">{p.full_name || p.role} ({p.role})</span>
+    <div className="min-h-screen">
+      <header className="no-print bg-white border-b border-line px-4 py-2 flex items-center gap-x-4 gap-y-2 flex-wrap">
+        <b className="font-semibold flex-1 lg:flex-none">Star Hub</b>
+        <NavLinks links={links} />
+        <span className="text-sm text-muted">{p.full_name || ROLE_LABEL[p.role]}</span>
         <SignOut />
       </header>
-      <div className="p-4 max-w-6xl mx-auto">{children}</div>
+      <main className="p-4 max-w-6xl mx-auto">{children}</main>
     </div>
   );
 }

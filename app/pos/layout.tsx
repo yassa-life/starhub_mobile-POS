@@ -1,18 +1,18 @@
-import { requireRole } from "@/lib/auth/roles";
+import { requireRole, ROLE_LABEL } from "@/lib/auth/roles";
 import Link from "next/link";
 import SignOut from "@/components/SignOut";
 
 export default async function PosLayout({ children }: { children: React.ReactNode }) {
   const p = await requireRole(["super_admin", "admin", "cashier"]);
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="no-print bg-white shadow-sm px-4 py-2 flex items-center gap-4">
-        <b className="flex-1">Star Hub POS</b>
-        <Link href="/admin" className="text-sm underline">{p.role === "cashier" ? "Orders & reports" : "Admin"}</Link>
-        <span className="text-sm text-slate-500">{p.full_name || p.role}</span>
+    <div className="min-h-screen">
+      <header className="no-print bg-white border-b border-line px-4 py-2 flex items-center gap-x-4 gap-y-2 flex-wrap">
+        <h1 className="!text-base flex-1">Star Hub POS</h1>
+        <span className="hidden sm:inline text-sm text-muted">{p.full_name || ROLE_LABEL[p.role]}</span>
+        <Link href="/admin" className="btn-ghost">{p.role === "cashier" ? "Orders & reports" : "Admin"}</Link>
         <SignOut />
       </header>
-      <div className="p-3 max-w-6xl mx-auto">{children}</div>
+      <main className="p-4 max-w-7xl mx-auto">{children}</main>
     </div>
   );
 }

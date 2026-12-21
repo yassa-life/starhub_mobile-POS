@@ -6,16 +6,20 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:pull": "drizzle-kit pull && node drizzle/fix-pull.mjs",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",
+    "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",
     "jsbarcode": "^3.12.3",
     "next": "16.5.3",
+    "postgres": "^4.3.0",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -27,6 +31,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
