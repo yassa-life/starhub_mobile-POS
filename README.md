@@ -11,7 +11,7 @@ Next.js + Supabase. Free hosting: Vercel + Supabase free tier.
 
 ## Roles
 - **cashier**: /pos (scan, invoice), view online orders and standard reports. Never sees real cost (DB-enforced: `inventory.product_costs` and `orders.sale_item_costs` are admin-only).
-- **admin**: products & pricing (real cost / shown cost / selling price), stickers, invoice designer, reports with real + standard profit, manage online orders.
+- **admin**: products & pricing (real cost / shown cost / selling price), stickers, invoice designer, reports with real + standard profit, manage online orders, refunds and voids (Admin > Sales).
 - **super_admin**: everything + users/roles.
 
 ## Devices

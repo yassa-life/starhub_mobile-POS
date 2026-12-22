@@ -1,4 +1,4 @@
--- Self-check for 0003. Needs one active admin. Changes nothing (rolls back):
+-- Self-check for 0003. Needs one active admin. Rolls back, but invoice and refund numbers it used are skipped:
 --   docker exec -i supabase_db_star_hub_pos psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/stock_integrity.sql
 begin;
 do $$
