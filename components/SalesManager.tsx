@@ -2,10 +2,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Notice, { type Msg } from "@/components/Notice";
+import { printHtml } from "@/lib/print";
+import { getShop } from "@/lib/shop";
+import { REFUND_SLIP, renderTemplate } from "@/lib/template";
 import { cents, dateTime, money, PAYMENT } from "@/lib/format";
 
 type Item = { id: string; name: string; qty: number; unit_price: number; refund_items: { qty: number }[] };
-type Refund = { refund_no: string; amount: number; reason: string; created_at: string };
+type Refund = { refund_no: string; amount: number; reason: string; created_at: string; refund_items: { qty: number; sale_items: { name: string } }[] };
 type Sale = {
   id: string; invoice_no: string; channel: string; status: string; subtotal: number; discount: number; total: number;
   payment_method: string; customer_name: string | null; created_at: string; void_reason: string | null;
@@ -24,18 +27,28 @@ export default function SalesManager() {
 
   const load = useCallback(async () => {
     let query = sb.schema("orders").from("sales")
-      .select("id,invoice_no,channel,status,subtotal,discount,total,payment_method,customer_name,created_at,void_reason,sale_items(id,name,qty,unit_price,refund_items(qty)),refunds(refund_no,amount,reason,created_at)")
+      .select("id,invoice_no,channel,status,subtotal,discount,total,payment_method,customer_name,created_at,void_reason,sale_items(id,name,qty,unit_price,refund_items(qty)),refunds(refund_no,amount,reason,created_at,refund_items(qty,sale_items(name)))")
       .order("created_at", { ascending: false }).limit(50);
     if (search) query = query.ilike("invoice_no", `%${search.replace(/[%_\\]/g, "\\$&")}%`);
     const { data, error } = await query;
     if (error) setMsg({ kind: "error", text: `Could not load sales: ${error.message}` });
-    setSales((data ?? []) as Sale[]);
+    setSales((data ?? []) as unknown as Sale[]);
   }, [sb, search]);
   useEffect(() => { load(); }, [load]);
 
+  async function printSlip(s: Sale, r: Refund) {
+    const [shop, { data: tpl }] = await Promise.all([getShop(sb),
+      sb.schema("app").from("invoice_templates").select("width_mm").eq("is_default", true).limit(1).maybeSingle()]);
+    printHtml(renderTemplate(REFUND_SLIP, {
+      shop_name: shop.name, shop_address: shop.address, shop_phone: shop.phone,
+      refund_no: r.refund_no, invoice_no: s.invoice_no, date: dateTime(r.created_at), amount: money(r.amount), reason: r.reason,
+      items: r.refund_items.map(i => ({ name: i.sale_items.name, qty: i.qty })),
+    }), tpl?.width_mm ?? 80);
+  }
+
   return (
     <div className="space-y-4">
-      <h1>Sales, refunds and voids</h1>
+      <h1>Sales</h1>
       <form className="flex gap-2" onSubmit={e => { e.preventDefault(); setSearch(q.trim()); }}>
         <input className="input" type="search" aria-label="Invoice number" placeholder="Invoice number, for example INV-000012" value={q} onChange={e => setQ(e.target.value)} />
         <button className="btn-ghost">Search</button>
@@ -43,7 +56,7 @@ export default function SalesManager() {
       <Notice msg={msg} />
       {!sales && <p role="status" className="text-muted">Loading…</p>}
       {sales && !sales.length && <p className="text-muted">{search ? `No sale matches “${search}”` : "No sales yet"}</p>}
-      <p className="text-sm text-muted">{sales?.length === 50 ? "Showing the latest 50. Search for an older invoice" : ""}</p>
+      {sales?.length === 50 && <p className="text-sm text-muted">Showing the latest 50. Search for an older invoice</p>}
       {sales?.map(s => {
         const back = s.refunds.reduce((a, r) => a + Number(r.amount), 0);
         const voided = s.status === "cancelled";
@@ -61,8 +74,10 @@ export default function SalesManager() {
             </div>
             <p className="text-muted">{PAYMENT[s.payment_method] ?? s.payment_method}{s.customer_name ? ` · ${s.customer_name}` : ""}
               {s.void_reason ? ` · Void reason: ${s.void_reason}` : ""}</p>
-            {s.refunds.length > 0 && <ul className="text-muted">{s.refunds.map(r =>
-              <li key={r.refund_no}>{r.refund_no} · {dateTime(r.created_at)} · {money(r.amount)} · {r.reason}</li>)}</ul>}
+            {s.refunds.length > 0 && <ul className="space-y-2">{s.refunds.map(r =>
+              <li key={r.refund_no} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">
+                <span className="flex-1 min-w-48">{r.refund_no} · {dateTime(r.created_at)} · {money(r.amount)} · {r.reason}</span>
+                <button className="btn-ghost" aria-label={`Print refund slip ${r.refund_no}`} onClick={() => printSlip(s, r)}>Print slip</button></li>)}</ul>}
             {open === s.id && <RefundForm sale={s} onDone={text => { setOpen(""); setMsg({ kind: "ok", text }); load(); }} />}
           </section>
         );
@@ -91,7 +106,7 @@ function RefundForm({ sale, onDone }: { sale: Sale; onDone: (text: string) => vo
       : await sb.rpc("refund_sale", { sale: sale.id, reason, items: chosen.map(([sale_item_id, qty]) => ({ sale_item_id, qty })) });
     setBusy(false);
     if (error) { setErr(error.message); return; }
-    onDone(kind === "void" ? `${sale.invoice_no} voided. Items are back in stock` : `${data} saved. Give back LKR ${money(amount)}`);
+    onDone(kind === "void" ? `${sale.invoice_no} voided. Give back LKR ${money(sale.total - sale.refunds.reduce((a, r) => a + Number(r.amount), 0))}` : `${data} saved. Give back LKR ${money(amount)}`);
   }
 
   return (
