@@ -1,19 +1,63 @@
-import { pgTable, pgSchema, foreignKey, pgPolicy, uuid, text, boolean, timestamp, integer, numeric, jsonb, unique, check, bigserial, index, pgView } from "drizzle-orm/pg-core"
+import { pgTable, pgSchema, index, foreignKey, unique, pgPolicy, uuid, text, numeric, timestamp, boolean, integer, jsonb, check, bigserial, primaryKey, bigint, pgView } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
+export const orders = pgSchema("orders");
 // owned by Supabase Auth; only the id is needed, for the foreign key
 export const usersInAuth = pgSchema("auth").table("users", { id: uuid().primaryKey().notNull() });
 
 export const app = pgSchema("app");
 export const inventory = pgSchema("inventory");
-export const orders = pgSchema("orders");
 export const userRoleInApp = app.enum("user_role", ['super_admin', 'admin', 'cashier'])
 export const channelInOrders = orders.enum("channel", ['store', 'online'])
 export const saleStatusInOrders = orders.enum("sale_status", ['completed', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'])
 
+export const refundSeqInOrders = orders.sequence("refund_seq", {  startWith: "1", increment: "1", minValue: "1", maxValue: "9223372036854775807", cache: "1", cycle: false })
 export const barcodeSeqInInventory = inventory.sequence("barcode_seq", {  startWith: "1000", increment: "1", minValue: "1", maxValue: "9223372036854775807", cache: "1", cycle: false })
 export const invoiceSeqInOrders = orders.sequence("invoice_seq", {  startWith: "1", increment: "1", minValue: "1", maxValue: "9223372036854775807", cache: "1", cycle: false })
 export const onlineSeqInOrders = orders.sequence("online_seq", {  startWith: "1", increment: "1", minValue: "1", maxValue: "9223372036854775807", cache: "1", cycle: false })
+
+export const refundsInOrders = orders.table("refunds", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	refundNo: text("refund_no").notNull(),
+	saleId: uuid("sale_id").notNull(),
+	amount: numeric({ precision: 12, scale:  2 }).notNull(),
+	reason: text().notNull(),
+	byUser: uuid("by_user").default(sql`auth.uid()`),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("refunds_sale_id_idx").using("btree", table.saleId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.saleId],
+			foreignColumns: [salesInOrders.id],
+			name: "refunds_sale_id_fkey"
+		}).onDelete("cascade"),
+	unique("refunds_refund_no_key").on(table.refundNo),
+	pgPolicy("refunds_read", { as: "permissive", for: "select", to: ["public"], using: sql`app.is_staff()` }),
+]);
+
+export const salesInOrders = orders.table("sales", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	invoiceNo: text("invoice_no").notNull(),
+	channel: channelInOrders().notNull(),
+	status: saleStatusInOrders().default('completed').notNull(),
+	cashierId: uuid("cashier_id").default(sql`auth.uid()`),
+	customerName: text("customer_name"),
+	customerPhone: text("customer_phone"),
+	customerEmail: text("customer_email"),
+	customerAddress: text("customer_address"),
+	notes: text(),
+	paymentMethod: text("payment_method").default('cash').notNull(),
+	subtotal: numeric({ precision: 12, scale:  2 }).notNull(),
+	discount: numeric({ precision: 12, scale:  2 }).default('0').notNull(),
+	total: numeric({ precision: 12, scale:  2 }).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	voidReason: text("void_reason"),
+}, (table) => [
+	index("sales_created_at_idx").using("btree", table.createdAt.asc().nullsLast().op("timestamptz_ops")),
+	unique("sales_invoice_no_key").on(table.invoiceNo),
+	pgPolicy("sales_admin", { as: "permissive", for: "all", to: ["public"], using: sql`app.is_admin()`, withCheck: sql`app.is_admin()`  }),
+	pgPolicy("sales_read", { as: "permissive", for: "select", to: ["public"] }),
+]);
 
 export const profilesInApp = app.table("profiles", {
 	id: uuid().primaryKey().notNull(),
@@ -120,29 +164,6 @@ export const stockMovementsInInventory = inventory.table("stock_movements", {
 	pgPolicy("mov_read", { as: "permissive", for: "select", to: ["public"], using: sql`app.is_admin()` }),
 ]);
 
-export const salesInOrders = orders.table("sales", {
-	id: uuid().defaultRandom().primaryKey().notNull(),
-	invoiceNo: text("invoice_no").notNull(),
-	channel: channelInOrders().notNull(),
-	status: saleStatusInOrders().default('completed').notNull(),
-	cashierId: uuid("cashier_id").default(sql`auth.uid()`),
-	customerName: text("customer_name"),
-	customerPhone: text("customer_phone"),
-	customerEmail: text("customer_email"),
-	customerAddress: text("customer_address"),
-	notes: text(),
-	paymentMethod: text("payment_method").default('cash').notNull(),
-	subtotal: numeric({ precision: 12, scale:  2 }).notNull(),
-	discount: numeric({ precision: 12, scale:  2 }).default('0').notNull(),
-	total: numeric({ precision: 12, scale:  2 }).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-}, (table) => [
-	index("sales_created_at_idx").using("btree", table.createdAt.asc().nullsLast().op("timestamptz_ops")),
-	unique("sales_invoice_no_key").on(table.invoiceNo),
-	pgPolicy("sales_admin", { as: "permissive", for: "all", to: ["public"], using: sql`app.is_admin()`, withCheck: sql`app.is_admin()`  }),
-	pgPolicy("sales_read", { as: "permissive", for: "select", to: ["public"] }),
-]);
-
 export const saleItemsInOrders = orders.table("sale_items", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
 	saleId: uuid("sale_id").notNull(),
@@ -179,16 +200,27 @@ export const saleItemCostsInOrders = orders.table("sale_item_costs", {
 		}).onDelete("cascade"),
 	pgPolicy("itemcost_admin", { as: "permissive", for: "all", to: ["public"], using: sql`app.is_admin()`, withCheck: sql`app.is_admin()`  }),
 ]);
-export const storeProducts = pgView("store_products", {	id: uuid(),
-	name: text(),
-	description: text(),
-	category: text(),
-	sellingPrice: numeric("selling_price", { precision: 12, scale:  2 }),
-	imageUrl: text("image_url"),
-	inStock: boolean("in_stock"),
-	stock: integer(),
-}).as(sql`SELECT id, name, description, category, selling_price, image_url, stock > 0 AS in_stock, stock FROM inventory.products WHERE online_visible AND active`);
 
+export const refundItemsInOrders = orders.table("refund_items", {
+	refundId: uuid("refund_id").notNull(),
+	saleItemId: uuid("sale_item_id").notNull(),
+	qty: integer().notNull(),
+}, (table) => [
+	index("refund_items_sale_item_id_idx").using("btree", table.saleItemId.asc().nullsLast().op("uuid_ops")),
+	foreignKey({
+			columns: [table.refundId],
+			foreignColumns: [refundsInOrders.id],
+			name: "refund_items_refund_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.saleItemId],
+			foreignColumns: [saleItemsInOrders.id],
+			name: "refund_items_sale_item_id_fkey"
+		}).onDelete("cascade"),
+	primaryKey({ columns: [table.refundId, table.saleItemId], name: "refund_items_pkey"}),
+	pgPolicy("refund_items_read", { as: "permissive", for: "select", to: ["public"], using: sql`app.is_staff()` }),
+	check("refund_items_qty_check", sql`qty > 0`),
+]);
 export const reportLinesInOrders = orders.view("report_lines", {	itemId: uuid("item_id"),
 	saleId: uuid("sale_id"),
 	invoiceNo: text("invoice_no"),
@@ -196,13 +228,14 @@ export const reportLinesInOrders = orders.view("report_lines", {	itemId: uuid("i
 	status: saleStatusInOrders(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }),
 	name: text(),
-	qty: integer(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	qty: bigint({ mode: "number" }),
 	unitPrice: numeric("unit_price", { precision: 12, scale:  2 }),
 	declaredCost: numeric("declared_cost", { precision: 12, scale:  2 }),
 	revenue: numeric(),
 	declaredCostTotal: numeric("declared_cost_total"),
 	declaredProfit: numeric("declared_profit"),
-}).with({"securityInvoker":true}).as(sql`SELECT i.id AS item_id, s.id AS sale_id, s.invoice_no, s.channel, s.status, s.created_at, i.name, i.qty, i.unit_price, i.declared_cost, i.qty::numeric * i.unit_price - x.d AS revenue, i.qty::numeric * i.declared_cost AS declared_cost_total, i.qty::numeric * i.unit_price - x.d - i.qty::numeric * i.declared_cost AS declared_profit FROM orders.sales s JOIN orders.sale_items i ON i.sale_id = s.id CROSS JOIN LATERAL ( SELECT CASE WHEN s.subtotal > 0::numeric THEN i.qty::numeric * i.unit_price * s.discount / s.subtotal ELSE 0::numeric END AS d) x WHERE s.status <> 'cancelled'::orders.sale_status`);
+}).with({"securityInvoker":true}).as(sql`SELECT i.id AS item_id, s.id AS sale_id, s.invoice_no, s.channel, s.status, s.created_at, i.name, x.q AS qty, i.unit_price, i.declared_cost, x.q::numeric * i.unit_price - x.d AS revenue, x.q::numeric * i.declared_cost AS declared_cost_total, x.q::numeric * i.unit_price - x.d - x.q::numeric * i.declared_cost AS declared_profit FROM orders.sales s JOIN orders.sale_items i ON i.sale_id = s.id CROSS JOIN LATERAL ( SELECT i.qty - COALESCE(( SELECT sum(r.qty) AS sum FROM orders.refund_items r WHERE r.sale_item_id = i.id), 0::bigint) AS q) k CROSS JOIN LATERAL ( SELECT k.q, CASE WHEN s.subtotal > 0::numeric THEN k.q::numeric * i.unit_price * s.discount / s.subtotal ELSE 0::numeric END AS d) x WHERE s.status <> 'cancelled'::orders.sale_status AND x.q > 0`);
 
 export const reportLinesRealInOrders = orders.view("report_lines_real", {	itemId: uuid("item_id"),
 	saleId: uuid("sale_id"),
@@ -211,7 +244,8 @@ export const reportLinesRealInOrders = orders.view("report_lines_real", {	itemId
 	status: saleStatusInOrders(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }),
 	name: text(),
-	qty: integer(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	qty: bigint({ mode: "number" }),
 	unitPrice: numeric("unit_price", { precision: 12, scale:  2 }),
 	declaredCost: numeric("declared_cost", { precision: 12, scale:  2 }),
 	revenue: numeric(),
@@ -221,3 +255,13 @@ export const reportLinesRealInOrders = orders.view("report_lines_real", {	itemId
 	realCostTotal: numeric("real_cost_total"),
 	realProfit: numeric("real_profit"),
 }).with({"securityInvoker":true}).as(sql`SELECT l.item_id, l.sale_id, l.invoice_no, l.channel, l.status, l.created_at, l.name, l.qty, l.unit_price, l.declared_cost, l.revenue, l.declared_cost_total, l.declared_profit, c.real_cost, l.qty::numeric * c.real_cost AS real_cost_total, l.revenue - l.qty::numeric * c.real_cost AS real_profit FROM orders.report_lines l JOIN orders.sale_item_costs c ON c.sale_item_id = l.item_id`);
+
+export const storeProducts = pgView("store_products", {	id: uuid(),
+	name: text(),
+	description: text(),
+	category: text(),
+	sellingPrice: numeric("selling_price", { precision: 12, scale:  2 }),
+	imageUrl: text("image_url"),
+	inStock: boolean("in_stock"),
+	stock: integer(),
+}).as(sql`SELECT id, name, description, category, selling_price, image_url, stock > 0 AS in_stock, stock FROM inventory.products WHERE online_visible AND active`);

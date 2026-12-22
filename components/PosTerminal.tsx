@@ -6,6 +6,7 @@ import Scanner from "@/components/Scanner";
 import Notice, { type Msg } from "@/components/Notice";
 import { renderTemplate } from "@/lib/template";
 import { printHtml } from "@/lib/print";
+import { getShop } from "@/lib/shop";
 import { cents, dateTime, money, PAYMENT } from "@/lib/format";
 
 type Line = { id: string; name: string; price: number; qty: number; stock: number };
@@ -80,14 +81,13 @@ export default function PosTerminal({ cashierName }: { cashierName: string }) {
 
   /** Loads the saved sale and the invoice template, then prints. Returns the sale, or null if it could not print. */
   async function printReceipt(sid: string) {
-    const [{ data: sale }, { data: items }, { data: tpl }, { data: shop }] = await Promise.all([
+    const [{ data: sale }, { data: items }, { data: tpl }, s] = await Promise.all([
       sb.schema("orders").from("sales").select("*").eq("id", sid).single(),
       sb.schema("orders").from("sale_items").select("*").eq("sale_id", sid),
       sb.schema("app").from("invoice_templates").select("*").eq("is_default", true).limit(1).single(),
-      sb.schema("app").from("settings").select("value").eq("key", "shop").maybeSingle(),
+      getShop(sb),
     ]);
     if (!sale || !items || !tpl) return null;
-    const s = (shop?.value ?? {}) as Record<string, string>;
     printHtml(renderTemplate(tpl.html, {
       shop_name: s.name, shop_address: s.address, shop_phone: s.phone,
       invoice_no: sale.invoice_no, date: dateTime(sale.created_at), cashier: cashierName,

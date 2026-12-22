@@ -12,6 +12,15 @@ export function renderTemplate(html: string, data: Record<string, unknown>): str
 const fill = (s: string, d: Record<string, unknown>) =>
   s.replace(/\{\{(\w+)\}\}/g, (_, k: string) => esc(d[k]));
 
+export const REFUND_SLIP = `<div style="font-family:monospace;font-size:12px">
+<h2 style="text-align:center;margin:0">{{shop_name}}</h2>
+<p style="text-align:center;margin:0">{{shop_address}}<br>{{shop_phone}}</p><hr>
+<h3 style="text-align:center;margin:0">REFUND</h3>
+<div>Refund: {{refund_no}}</div><div>For invoice: {{invoice_no}}</div><div>Date: {{date}}</div><hr>
+<table style="width:100%">{{#items}}<tr><td>{{name}}</td><td style="text-align:right">x {{qty}}</td></tr>{{/items}}</table><hr>
+<h3>Refunded: LKR {{amount}}</h3><div>Reason: {{reason}}</div>
+<p>Customer signature: ____________</p></div>`;
+
 export const INVOICE_VARIABLES = [
   "shop_name", "shop_address", "shop_phone", "invoice_no", "date", "cashier", "customer_name",
   "subtotal", "discount", "total", "payment_method",

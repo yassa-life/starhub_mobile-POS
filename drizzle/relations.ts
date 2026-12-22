@@ -1,5 +1,18 @@
 import { relations } from "drizzle-orm/relations";
-import { usersInAuth, profilesInApp, productsInInventory, productCostsInInventory, stockMovementsInInventory, salesInOrders, saleItemsInOrders, saleItemCostsInOrders } from "./schema";
+import { salesInOrders, refundsInOrders, usersInAuth, profilesInApp, productsInInventory, productCostsInInventory, stockMovementsInInventory, saleItemsInOrders, saleItemCostsInOrders, refundItemsInOrders } from "./schema";
+
+export const refundsInOrdersRelations = relations(refundsInOrders, ({one, many}) => ({
+	salesInOrder: one(salesInOrders, {
+		fields: [refundsInOrders.saleId],
+		references: [salesInOrders.id]
+	}),
+	refundItemsInOrders: many(refundItemsInOrders),
+}));
+
+export const salesInOrdersRelations = relations(salesInOrders, ({many}) => ({
+	refundsInOrders: many(refundsInOrders),
+	saleItemsInOrders: many(saleItemsInOrders),
+}));
 
 export const profilesInAppRelations = relations(profilesInApp, ({one}) => ({
 	usersInAuth: one(usersInAuth, {
@@ -42,15 +55,23 @@ export const saleItemsInOrdersRelations = relations(saleItemsInOrders, ({one, ma
 		references: [productsInInventory.id]
 	}),
 	saleItemCostsInOrders: many(saleItemCostsInOrders),
-}));
-
-export const salesInOrdersRelations = relations(salesInOrders, ({many}) => ({
-	saleItemsInOrders: many(saleItemsInOrders),
+	refundItemsInOrders: many(refundItemsInOrders),
 }));
 
 export const saleItemCostsInOrdersRelations = relations(saleItemCostsInOrders, ({one}) => ({
 	saleItemsInOrder: one(saleItemsInOrders, {
 		fields: [saleItemCostsInOrders.saleItemId],
+		references: [saleItemsInOrders.id]
+	}),
+}));
+
+export const refundItemsInOrdersRelations = relations(refundItemsInOrders, ({one}) => ({
+	refundsInOrder: one(refundsInOrders, {
+		fields: [refundItemsInOrders.refundId],
+		references: [refundsInOrders.id]
+	}),
+	saleItemsInOrder: one(saleItemsInOrders, {
+		fields: [refundItemsInOrders.saleItemId],
 		references: [saleItemsInOrders.id]
 	}),
 }));

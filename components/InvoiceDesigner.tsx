@@ -29,11 +29,10 @@ export default function InvoiceDesigner() {
 
   return (
     <div className="space-y-4">
-      <h1>Invoice design</h1>
       <Notice msg={msg} />
       <div className="grid md:grid-cols-2 gap-4 items-start">
       <div className="card space-y-3">
-        <h2>Template</h2>
+        <h2>Receipt template</h2>
         <p className="text-sm text-muted break-words">Variables: {INVOICE_VARIABLES.map(v => v.startsWith("{") ? v : `{{${v}}}`).join("  ")}</p>
         <label className="field">Paper width in mm (80 for receipts, 210 for A4)
           <input className="input" type="number" min={1} value={width} onChange={e => setWidth(Number(e.target.value))} /></label>
