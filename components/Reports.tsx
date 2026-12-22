@@ -27,6 +27,7 @@ export default function Reports({ admin }: { admin: boolean }) {
   const [to, setTo] = useState(iso(now));
   const [channel, setChannel] = useState("all");
   const [rows, setRows] = useState<Line[]>([]);
+  const [paidBack, setPaidBack] = useState(0);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const latest = useRef(0); // ignore responses from superseded requests
@@ -45,11 +46,19 @@ export default function Reports({ admin }: { admin: boolean }) {
     const view = admin ? "report_lines_real" : "report_lines";
     const id = ++latest.current;
     setLoading(true);
-    const { data, error } = await fetchAll<Line>((x, y) => {
-      const q = sb.schema("orders").from(view).select("*").gte("created_at", a).lt("created_at", b);
-      return (channel === "all" ? q : q.eq("channel", channel)).order("created_at").order("item_id").range(x, y);
-    });
+    const [{ data, error: e1 }, { data: refunds, error: e2 }] = await Promise.all([
+      fetchAll<Line>((x, y) => {
+        const q = sb.schema("orders").from(view).select("*").gte("created_at", a).lt("created_at", b);
+        return (channel === "all" ? q : q.eq("channel", channel)).order("created_at").order("item_id").range(x, y);
+      }),
+      fetchAll<{ amount: number }>((x, y) => {
+        const q = sb.schema("orders").from("refunds").select("amount,sales!inner(channel)").gte("created_at", a).lt("created_at", b);
+        return (channel === "all" ? q : q.eq("sales.channel", channel)).order("refund_no").range(x, y);
+      }),
+    ]);
     if (id !== latest.current) return;
+    const error = e1 ?? e2;
+    setPaidBack(refunds.reduce((s, r) => s + Number(r.amount), 0));
     setRows(data); setErr(error ? `Could not load the report: ${error.message}` : ""); setLoading(false);
   }, [sb, admin, range, channel]);
   useEffect(() => { load(); }, [load]);
@@ -93,12 +102,14 @@ export default function Reports({ admin }: { admin: boolean }) {
         </div>
       </div>
       <Notice msg={err ? { kind: "error", text: err } : null}><button className="btn-ghost" onClick={load}>Try again</button></Notice>
-      <div className={"grid grid-cols-2 gap-3 " + (admin ? "lg:grid-cols-4" : "")} aria-busy={loading}>
+      <div className={"grid grid-cols-2 gap-3 " + (admin ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-3")} aria-busy={loading}>
         <Stat label="Revenue" v={revenue} hide={loading || !!err} />
         <Stat label="Profit (standard)" v={declaredProfit} hide={loading || !!err} />
         {admin && <Stat label="Profit (real)" v={realProfit} hide={loading || !!err} />}
-        {admin && <Stat label="Real minus standard profit" v={realProfit - declaredProfit} hide={loading || !!err} />}
+        {admin && <Stat label="Real minus standard" v={realProfit - declaredProfit} hide={loading || !!err} />}
+        <Stat label="Refunds paid out" v={paidBack} hide={loading || !!err} />
       </div>
+      <p className="text-sm text-muted">Revenue and profit already leave out refunded items, on the day of the original sale. Refunds paid out counts by the day the money went back.</p>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr>{["Invoice", "Date", "Channel", "Item"].map(h => <th key={h} className="th">{h}</th>)}
