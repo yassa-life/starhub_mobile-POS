@@ -8,7 +8,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const admin = p.role !== "cashier";
   const links = [
     ["/pos", "POS"], ["/admin/orders", "Online orders"], ["/admin/reports", "Reports"],
-    ...(admin ? [["/admin/sales", "Sales"], ["/admin/products", "Products"], ["/admin/stickers", "Stickers"], ["/admin/invoices", "Invoice design"]] : []),
+    ...(admin ? [["/admin/sales", "Sales"], ["/admin/products", "Products"], ["/admin/stickers", "Stickers"], ["/admin/invoices", "Receipts"]] : []),
     ...(p.role === "super_admin" ? [["/admin/users", "Users"]] : []),
   ];
   return (
