@@ -15,10 +15,10 @@ export default function Login() {
     e.preventDefault();
     setBusy(true); setErr("");
     const sb = createClient();
-    const { error } = await sb.auth.signInWithPassword({ email, password });
+    const { data: { user }, error } = await sb.auth.signInWithPassword({ email, password });
     if (error) { setErr(error.message); setBusy(false); return; }
-    const { data: { user } } = await sb.auth.getUser();
-    const { data } = await sb.schema("app").from("profiles").select("role,active").eq("id", user!.id).maybeSingle();
+    const { data, error: e2 } = await sb.schema("app").from("profiles").select("role,active").eq("id", user!.id).maybeSingle();
+    if (e2) { setErr("Could not sign in. Check your connection, then try again."); setBusy(false); return; }
     if (!data?.active) {
       await sb.auth.signOut();
       setErr("This account is not active. Ask your administrator."); setBusy(false); return;
