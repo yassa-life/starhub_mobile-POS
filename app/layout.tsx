@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Star Hub",
-  description: "Star Hub store and POS",
+  title: { default: "Star Hub", template: "%s | Star Hub" },
+  description: "Order online from Star Hub and pay on delivery or by bank transfer",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
