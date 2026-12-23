@@ -112,13 +112,13 @@ export default function Reports({ admin }: { admin: boolean }) {
       <p className="text-sm text-muted">Revenue and profit already leave out refunded items, on the day of the original sale. Refunds paid out counts by the day the money went back.</p>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr>{["Invoice", "Date", "Channel", "Item"].map(h => <th key={h} className="th">{h}</th>)}
-            {["Qty", "Price", "Cost (standard)", "Profit (standard)", ...(admin ? ["Profit (real)"] : [])].map(h => <th key={h} className="th num">{h}</th>)}</tr></thead>
+          <thead><tr>{["Invoice", "Date", "Channel", "Item"].map(h => <th key={h} className={`th ${h === "Channel" ? "max-xl:hidden" : ""}`}>{h}</th>)}
+            {["Qty", "Price", "Cost (standard)", "Profit (standard)", ...(admin ? ["Profit (real)"] : [])].map(h => <th key={h} className={`th num ${h === "Cost (standard)" ? "max-xl:hidden" : ""}`}>{h}</th>)}</tr></thead>
           <tbody>{rows.slice(-SHOWN).reverse().map(r => (
-            <tr key={r.item_id}><td className="td whitespace-nowrap">{r.invoice_no}</td><td className="td whitespace-nowrap">{dateTime(r.created_at)}</td>
-              <td className="td">{CHANNEL[r.channel]}</td><td className="td">{r.name}</td>
+            <tr key={r.item_id}><td className="td whitespace-nowrap">{r.invoice_no}</td><td className="td min-w-28 xl:whitespace-nowrap">{dateTime(r.created_at)}</td>
+              <td className="td max-xl:hidden">{CHANNEL[r.channel]}</td><td className="td min-w-36">{r.name}</td>
               <td className="td num">{r.qty}</td><td className="td num">{money(r.unit_price)}</td>
-              <td className="td num">{money(r.declared_cost)}</td><td className="td num">{money(r.declared_profit)}</td>
+              <td className="td num max-xl:hidden">{money(r.declared_cost)}</td><td className="td num">{money(r.declared_profit)}</td>
               {admin && <td className="td num">{money(r.real_profit ?? 0)}</td>}</tr>))}</tbody>
         </table>
         {loading && <p role="status" className="text-sm text-muted p-2">Loading…</p>}
