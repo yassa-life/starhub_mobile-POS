@@ -30,7 +30,7 @@ function stickerHtml(t: Tpl, p: Prod) {
   return `<div style="position:relative;width:${t.width_mm}mm;height:${t.height_mm}mm;page-break-after:always;overflow:hidden">${parts}</div>`;
 }
 
-export default function StickerManager() {
+export default function StickerManager({ canDesign }: { canDesign: boolean }) {
   const sb = createClient();
   const [tpl, setTpl] = useState<Tpl | null>(null);
   const [layout, setLayout] = useState("");
@@ -80,7 +80,7 @@ export default function StickerManager() {
     <div className="space-y-4">
       <h1>Stickers</h1>
       <Notice msg={msg} />
-      <div className="grid md:grid-cols-2 gap-4 items-start">
+      <div className={`grid gap-4 items-start ${canDesign ? "md:grid-cols-2" : ""}`}>
         <div className="card space-y-3">
           <div className="flex items-center justify-between gap-3">
             <h2>Print stickers</h2>
@@ -99,7 +99,7 @@ export default function StickerManager() {
             {!loading && !shown.length && <p className="text-sm text-muted p-2">No products to show</p>}
           </div>
         </div>
-        <div className="card space-y-3">
+        {canDesign && <div className="card space-y-3">
           <h2>Default design</h2>
           {tpl && <div className="grid grid-cols-2 gap-3">
             <label className="field">Width (mm)<input className="input" type="number" min={1} value={tpl.width_mm} onChange={e => setTpl({ ...tpl, width_mm: Number(e.target.value) })} /></label>
@@ -109,7 +109,7 @@ export default function StickerManager() {
           <label className="field">Layout (JSON)<textarea className="input font-mono !text-sm h-48" spellCheck={false} value={layout} onChange={e => setLayout(e.target.value)} /></label>
           <p className="text-sm text-muted">Each element has a type (text or barcode), a field (name, barcode or price), x, y, w and h in mm, and optionally size in pt and bold</p>
           <button className="btn-ghost" disabled={!tpl || !(tpl.width_mm > 0) || !(tpl.height_mm > 0)} onClick={saveTpl}>Save design</button>
-        </div>
+        </div>}
       </div>
     </div>
   );

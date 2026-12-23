@@ -25,4 +25,4 @@ export async function requireRole(allowed: Role[]): Promise<Profile> {
 }
 
 export const isAdmin = (r: Role) => r === "admin" || r === "super_admin";
-export const ROLE_LABEL: Record<Role, string> = { cashier: "Cashier", admin: "Admin", super_admin: "Super admin" };
+export const ROLE_LABEL: Record<Role, string> = { cashier: "Cashier", admin: "Owner", super_admin: "Developer" };

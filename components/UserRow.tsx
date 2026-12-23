@@ -17,7 +17,7 @@ export default function UserRow({ u, self }: { u: { id: string; full_name: strin
     <div className="flex gap-3 items-center text-sm flex-wrap border-t border-line pt-3">
       <input className="input !w-56" defaultValue={u.full_name} placeholder="Name" aria-label={`Name of ${who}`} onBlur={e => e.target.value !== u.full_name && upd({ full_name: e.target.value })} />
       <select className="input !w-40" aria-label={`Role of ${who}`} disabled={self} value={u.role} onChange={e => upd({ role: e.target.value })}>
-        <option value="cashier">Cashier</option><option value="admin">Admin</option><option value="super_admin">Super admin</option></select>
+        <option value="cashier">Cashier</option><option value="admin">Owner</option><option value="super_admin">Developer</option></select>
       <label className="flex gap-2 items-center min-h-11"><input type="checkbox" className="size-5 accent-accent" disabled={self} checked={u.active} onChange={e => upd({ active: e.target.checked })} /> Active</label>
       <span className="text-muted">{self ? "You" : u.id.slice(0, 8)}</span>
       <span role="status" className={note.error ? "text-red-700" : "text-green-800"}>{note.text}</span>
