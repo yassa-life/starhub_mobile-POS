@@ -256,6 +256,11 @@ export const reportLinesRealInOrders = orders.view("report_lines_real", {	itemId
 	realProfit: numeric("real_profit"),
 }).with({"securityInvoker":true}).as(sql`SELECT l.item_id, l.sale_id, l.invoice_no, l.channel, l.status, l.created_at, l.name, l.qty, l.unit_price, l.declared_cost, l.revenue, l.declared_cost_total, l.declared_profit, c.real_cost, l.qty::numeric * c.real_cost AS real_cost_total, l.revenue - l.qty::numeric * c.real_cost AS real_profit FROM orders.report_lines l JOIN orders.sale_item_costs c ON c.sale_item_id = l.item_id`);
 
+export const storeInfo = pgView("store_info", {	name: text(),
+	address: text(),
+	phone: text(),
+}).as(sql`SELECT value ->> 'name'::text AS name, value ->> 'address'::text AS address, value ->> 'phone'::text AS phone FROM app.settings WHERE key = 'shop'::text`);
+
 export const storeProducts = pgView("store_products", {	id: uuid(),
 	name: text(),
 	description: text(),
@@ -264,4 +269,5 @@ export const storeProducts = pgView("store_products", {	id: uuid(),
 	imageUrl: text("image_url"),
 	inStock: boolean("in_stock"),
 	stock: integer(),
-}).as(sql`SELECT id, name, description, category, selling_price, image_url, stock > 0 AS in_stock, stock FROM inventory.products WHERE online_visible AND active`);
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }),
+}).as(sql`SELECT id, name, description, category, selling_price, image_url, stock > 0 AS in_stock, stock, created_at FROM inventory.products WHERE online_visible AND active`);
