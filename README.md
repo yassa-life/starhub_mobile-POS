@@ -9,6 +9,15 @@ Next.js + Supabase. Free hosting: Vercel + Supabase free tier.
 4. Copy `.env.example` to `.env.local`, fill URL + anon key. `npm run dev`.
 5. Deploy: import the repo in Vercel, set the same two env vars. Camera scanning needs HTTPS (Vercel provides it).
 
+## Three separate areas
+| Area | Address | Who |
+|---|---|---|
+| Online shop | `/` | Customers, no account needed |
+| POS | `/pos` | Staff |
+| Admin | `/admin` | admin and super_admin; cashiers see online orders and reports only |
+
+Staff share one sign-in (`/login`), which opens the area for their role.
+
 ## Roles
 - **cashier**: /pos (scan, invoice), view online orders and standard reports. Never sees real cost (DB-enforced: `inventory.product_costs` and `orders.sale_item_costs` are admin-only).
 - **admin**: products & pricing (real cost / shown cost / selling price), stickers, invoice designer, reports with real + standard profit, manage online orders, refunds and voids (Admin > Sales).
