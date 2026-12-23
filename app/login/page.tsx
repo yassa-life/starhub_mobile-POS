@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import Link from "next/link";
+import { Logo } from "@/components/Icon";
 import Notice from "@/components/Notice";
 
 export default function Login() {
@@ -28,14 +30,16 @@ export default function Login() {
   }
 
   return (
-    <main className="min-h-screen grid place-items-center p-4">
-      <form onSubmit={submit} className="card w-full max-w-sm !p-6 space-y-4">
-        <h1>Star Hub staff sign in</h1>
+    <main className="min-h-dvh grid place-content-center justify-items-center gap-6 p-4">
+      <Logo />
+      <form onSubmit={submit} className="card w-[calc(100vw-2rem)] max-w-sm !p-6 space-y-4">
+        <div><h1>Staff sign in</h1><p className="text-sm text-muted">Cashiers open the POS. Owners open the admin</p></div>
         <label className="field">Email<input className="input" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
         <label className="field">Password<input className="input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
         <Notice msg={err ? { kind: "error", text: err } : null} />
         <button className="btn w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
+      <Link href="/" className="text-sm text-muted hover:underline py-2">Go to the online shop</Link>
     </main>
   );
 }
