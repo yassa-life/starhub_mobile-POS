@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAll } from "@/lib/supabase/fetchAll";
+import ProductImage from "@/components/ProductImage";
 import Modal from "@/components/Modal";
 import Notice, { type Msg } from "@/components/Notice";
 import { money } from "@/lib/format";
@@ -14,6 +15,7 @@ type P = {
 };
 const blank: P = { sku: "", name: "", description: "", category: "", selling_price: 0, declared_cost: 0,
   real_cost: 0, stock: 0, reorder_level: 0, image_url: "", online_visible: false, active: true };
+const NARROW_HIDE = ["Shown cost", "Profit (real)"]; // columns dropped on narrow screens; the edit form has both costs
 
 export default function ProductsManager() {
   const sb = createClient();
@@ -71,17 +73,18 @@ export default function ProductsManager() {
       <Notice msg={msg} />
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr>{["Name", "Barcode"].map(h => <th key={h} className="th">{h}</th>)}
-            {["Selling", "Shown cost", "Real cost", "Profit (real)", "Stock"].map(h => <th key={h} className="th num">{h}</th>)}
+          <thead><tr><th className="th">Product</th>
+            {["Selling", "Shown cost", "Real cost", "Profit (real)", "Stock"].map(h => <th key={h} className={`th num ${NARROW_HIDE.includes(h) ? "max-xl:hidden" : ""}`}>{h}</th>)}
             <th className="th"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{shown.map(r => (
             <tr key={r.id}>
-              <td className="td">{r.name} {!r.active && <span className="badge">Inactive</span>}</td>
-              <td className="td font-mono whitespace-nowrap">{r.barcode}</td>
+              <td className="td"><div className="flex items-center gap-3 min-w-44"><ProductImage src={r.image_url || null} className="w-11 rounded-lg shrink-0" />
+                <span><span className="font-medium">{r.name}</span> {!r.active && <span className="badge">Inactive</span>} {r.active && r.online_visible && <span className="badge !bg-teal-50 !text-accent-dark">Online</span>}
+                  <span className="block text-muted">{r.category && `${r.category} · `}<span className="whitespace-nowrap">{r.barcode}</span></span></span></div></td>
               <td className="td num">{money(r.selling_price)}</td>
-              <td className="td num">{money(r.declared_cost)}</td>
+              <td className="td num max-xl:hidden">{money(r.declared_cost)}</td>
               <td className="td num">{money(r.real_cost)}</td>
-              <td className={"td num " + (r.selling_price < r.real_cost ? "text-red-700" : "")}>{money(r.selling_price - r.real_cost)}</td>
+              <td className={"td num max-xl:hidden " + (r.selling_price < r.real_cost ? "text-red-700" : "")}>{money(r.selling_price - r.real_cost)}</td>
               <td className="td num">{r.stock <= r.reorder_level && <span className="badge !bg-red-50 !text-red-800 mr-2">{r.stock < 1 ? "Out" : "Low"}</span>}{r.stock}</td>
               <td className="td"><div className="flex gap-2 justify-end">
                 <button className="btn-ghost" aria-label={`Edit ${r.name}`} onClick={() => open(r)}>Edit</button>

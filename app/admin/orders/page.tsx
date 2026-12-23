@@ -1,33 +1,51 @@
+import Link from "next/link";
 import { requireRole, isAdmin } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 import OrderStatus from "@/components/OrderStatus";
 import Notice from "@/components/Notice";
 import { dateTime, money, PAYMENT } from "@/lib/format";
 
-export default async function Page() {
+const STATES = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
+const TONE: Record<string, string> = {
+  pending: "!bg-amber-50 !text-amber-900", confirmed: "!bg-teal-50 !text-accent-dark", shipped: "!bg-teal-50 !text-accent-dark",
+  delivered: "!bg-green-50 !text-green-900", cancelled: "!bg-red-50 !text-red-800",
+};
+
+export default async function Page({ searchParams }: PageProps<"/admin/orders">) {
   const p = await requireRole(["super_admin", "admin", "cashier"]);
+  const { status } = await searchParams;
+  const current = STATES.find(s => s === status);
   const sb = await createClient();
-  const { data: orders, error } = await sb.schema("orders").from("sales")
-    .select("id,invoice_no,status,customer_name,customer_phone,customer_address,payment_method,total,created_at,notes")
+  let query = sb.schema("orders").from("sales")
+    .select("id,invoice_no,status,customer_name,customer_phone,customer_address,payment_method,total,created_at,notes,sale_items(id,name,qty,unit_price)")
     .eq("channel", "online").order("created_at", { ascending: false }).limit(200);
-  const ids = (orders ?? []).map(o => o.id);
-  const { data: items } = ids.length ? await sb.schema("orders").from("sale_items").select("sale_id,name,qty,unit_price").in("sale_id", ids) : { data: [] };
+  if (current) query = query.eq("status", current);
+  const { data: orders, error } = await query;
   const admin = isAdmin(p.role);
   return (
-    <div className="space-y-3">
-      <h1>Online orders {admin ? "" : "(view only)"}</h1>
+    <div className="space-y-4">
+      <h1>Online orders {!admin && <span className="text-base font-normal text-muted">View only</span>}</h1>
+      <nav aria-label="Order status" className="flex gap-2 overflow-x-auto text-sm p-0.5">
+        {[undefined, ...STATES].map(s => (
+          <Link key={s ?? "all"} href={s ? `/admin/orders?status=${s}` : "/admin/orders"} aria-current={s === current ? "page" : undefined}
+            className={`rounded-full border px-4 py-2.5 capitalize whitespace-nowrap ${s === current ? "bg-ink border-ink text-white" : "bg-white border-control hover:bg-[#eef2f6]"}`}>{s ?? "All"}</Link>))}
+      </nav>
       <Notice msg={error ? { kind: "error", text: `Could not load orders: ${error.message}` } : null} />
       {(orders ?? []).map(o => (
-        <div key={o.id} className="card text-sm space-y-2">
-          <div className="flex items-center flex-wrap gap-x-4 gap-y-2">
-            <h2>{o.invoice_no}</h2><span className="text-muted flex-1">{dateTime(o.created_at)}</span>
-            {admin ? <OrderStatus id={o.id} status={o.status} /> : <span className="badge capitalize">{o.status}</span>}
+        <section key={o.id} aria-label={o.invoice_no} className="card !p-5 text-sm space-y-4">
+          <div className="flex items-center flex-wrap gap-x-3 gap-y-2">
+            <h2>{o.invoice_no}</h2><span className={`badge capitalize ${TONE[o.status] ?? ""}`}>{o.status}</span><span className="text-muted flex-1">{dateTime(o.created_at)}</span>
+            {admin && <OrderStatus id={o.id} status={o.status} />}
           </div>
-          <div>{o.customer_name} · {o.customer_phone} · {o.customer_address}</div>
-          <div>{PAYMENT[o.payment_method] ?? o.payment_method} · Total <b className="font-semibold">LKR {money(o.total)}</b>{o.notes ? ` · Note: ${o.notes}` : ""}</div>
-          <ul className="list-disc ml-5">{(items ?? []).filter(i => i.sale_id === o.id).map((i, k) => <li key={k}>{i.name} × {i.qty} @ {money(i.unit_price)}</li>)}</ul>
-        </div>))}
-      {!error && !orders?.length && <p className="text-muted">No online orders yet</p>}
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="space-y-1 break-words"><p className="font-medium">{o.customer_name}</p>
+              {o.customer_phone && <p><a className="text-accent-dark hover:underline" href={`tel:${o.customer_phone.replace(/[^\d+]/g, "")}`}>{o.customer_phone}</a></p>}
+              <p className="text-muted">{o.customer_address}</p>{o.notes && <p className="text-muted">Note: {o.notes}</p>}</div>
+            <div><ul className="space-y-1">{o.sale_items.map(i => <li key={i.id} className="flex justify-between gap-4"><span className="min-w-0 break-words">{i.name} <span className="text-muted">{i.qty} × {money(i.unit_price)}</span></span><span className="num">{money(i.qty * i.unit_price)}</span></li>)}</ul>
+              <p className="flex justify-between border-t border-line mt-2 pt-2"><span className="text-muted">{PAYMENT[o.payment_method] ?? o.payment_method}</span><span className="font-semibold tabular-nums">LKR {money(o.total)}</span></p></div>
+          </div>
+        </section>))}
+      {!error && !orders?.length && <p className="text-muted">{current ? `No ${current} orders` : "No online orders yet"}</p>}
     </div>
   );
 }

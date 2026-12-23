@@ -1,25 +1,51 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import { requireRole, ROLE_LABEL } from "@/lib/auth/roles";
-import NavLinks from "@/components/NavLinks";
+import Icon, { Logo } from "@/components/Icon";
+import NavLinks, { type NavGroup } from "@/components/NavLinks";
 import SignOut from "@/components/SignOut";
+
+export const metadata: Metadata = { title: "Admin" };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // cashiers may view online orders (read-only) and reports; everything else is admin-only per page
   const p = await requireRole(["super_admin", "admin", "cashier"]);
   const admin = p.role !== "cashier";
-  const links = [
-    ["/pos", "POS"], ["/admin/orders", "Online orders"], ["/admin/reports", "Reports"],
-    ...(admin ? [["/admin/sales", "Sales"], ["/admin/products", "Products"], ["/admin/stickers", "Stickers"]] : []),
-    ...(p.role === "super_admin" ? [["/admin/invoices", "Receipts"], ["/admin/users", "Users"]] : []),
+  const groups: NavGroup[] = [
+    { label: "Selling", links: [
+      ...(admin ? [{ href: "/admin", label: "Overview", icon: "home" } as const] : []),
+      { href: "/admin/orders", label: "Online orders", icon: "box" },
+      ...(admin ? [{ href: "/admin/sales", label: "Sales and refunds", icon: "receipt" } as const] : []),
+      { href: "/admin/reports", label: "Reports", icon: "chart" },
+    ] },
+    ...(admin ? [{ label: "Products", links: [
+      { href: "/admin/products", label: "Products", icon: "list" },
+      { href: "/admin/stickers", label: "Stickers", icon: "tag" },
+    ] } as NavGroup] : []),
+    ...(p.role === "super_admin" ? [{ label: "Settings", links: [
+      { href: "/admin/invoices", label: "Receipts", icon: "file" },
+      { href: "/admin/users", label: "Users", icon: "users" },
+    ] } as NavGroup] : []),
   ];
   return (
-    <div className="min-h-screen">
-      <header className="no-print bg-white border-b border-line px-4 py-2 flex items-center gap-x-4 gap-y-2 flex-wrap">
-        <b className="font-semibold flex-1 lg:flex-none">Star Hub</b>
-        <NavLinks links={links} />
-        <span className="text-sm text-muted">{p.full_name || ROLE_LABEL[p.role]}</span>
-        <SignOut />
+    <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <header className="no-print bg-white border-b lg:border-b-0 lg:border-r border-line px-4 py-3 lg:px-3 lg:py-5 flex flex-col gap-3 lg:gap-6 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto">
+        <div className="flex items-center gap-2 lg:px-3">
+          <span className="mr-auto"><Logo area={admin ? "Admin" : "Staff"} /></span>
+          <span className="lg:hidden flex gap-2"><Link href="/pos" className="btn-ghost">POS</Link><SignOut /></span>
+        </div>
+        <NavLinks groups={groups} />
+        <div className="hidden lg:flex flex-col gap-1 mt-auto border-t border-line pt-4 text-sm">
+          <Link href="/pos" className="btn gap-2 mb-2"><Icon name="till" /> Open POS</Link>
+          <Link href="/" className="flex items-center gap-2.5 rounded-lg px-3 min-h-10 hover:bg-page"><Icon name="store" /> View online shop</Link>
+          <div className="flex items-center gap-2 px-3 pt-2">
+            <span className="flex-1 min-w-0"><span className="block font-medium truncate">{p.full_name || ROLE_LABEL[p.role]}</span>
+              {p.full_name && <span className="block text-muted">{ROLE_LABEL[p.role]}</span>}</span>
+            <SignOut />
+          </div>
+        </div>
       </header>
-      <main className="p-4 max-w-6xl mx-auto">{children}</main>
+      <main className="p-4 lg:p-8 w-full max-w-7xl min-w-0">{children}</main>
     </div>
   );
 }
