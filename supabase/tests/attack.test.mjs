@@ -44,7 +44,7 @@ const state = async () => JSON.stringify(await sql`select
   (select jsonb_agg(to_jsonb(c)) from orders.sale_item_costs c where sale_item_id = ${item}) item_costs,
   (select count(*) from orders.refunds) refunds, (select jsonb_agg(to_jsonb(s) order by key) from app.settings s) settings,
   (select jsonb_agg(to_jsonb(p) order by id) from app.profiles p) profiles,
-  (select md5(string_agg(html, '' order by id)) from app.invoice_templates) receipts, (select md5(string_agg(layout::text, '' order by id)) from app.sticker_templates) stickers`);
+  (select md5(string_agg(to_jsonb(t)::text, '' order by id)) from app.invoice_templates t) receipts, (select md5(string_agg(layout::text, '' order by id)) from app.sticker_templates) stickers`);
 
 before(async () => {
   for (const [name, id] of Object.entries(users)) {
@@ -130,6 +130,7 @@ for (const who of ["cashier", "admin"]) {
   refused(who, "delete an account", "DELETE", `/rest/v1/profiles?id=eq.${users.off}`, { schema: "app" });
   refused(who, "approve a feature", "POST", "/rest/v1/settings", { schema: "app", body: { key: "feature:online_shop", value: true } });
   refused(who, "change a receipt design", "PATCH", "/rest/v1/invoice_templates?is_default=is.true", { schema: "app", body: { html: "<script>1</script>" } });
+  refused(who, "change a receipt layout", "PATCH", "/rest/v1/invoice_templates?is_default=is.true", { schema: "app", body: { layout: [] } });
   refused(who, "change a sticker design", "PATCH", "/rest/v1/sticker_templates?is_default=is.true", { schema: "app", body: { layout: [] } });
   refused(who, "delete a sale", "DELETE", `/rest/v1/sales?id=eq.${sid}`, one);
   refused(who, "rewrite a sale total", "PATCH", `/rest/v1/sales?id=eq.${sid}`, { ...one, body: { total: 1 } });

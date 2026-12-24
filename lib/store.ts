@@ -19,7 +19,7 @@ export const getProducts = cache(async () => {
   return data;
 });
 
-// Admin > Features and Admin > Receipts clear this when something changes
+// Admin > Features and Admin > Receipt design clear this when something changes
 const cachedStoreInfo = unstable_cache(async (): Promise<StoreInfo> => {
   // no cookies: the details are public, so one cached copy serves every visitor
   const sb = createAnonClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
@@ -28,7 +28,7 @@ const cachedStoreInfo = unstable_cache(async (): Promise<StoreInfo> => {
   return data ?? {};
 }, ["store-info"], { revalidate: 300, tags: ["store-info"] });
 
-/** Contact details from Admin > Receipts. The shop still works without them. */
+/** Contact details from Admin > Receipt design. The shop still works without them. */
 export const getStoreInfo = () => cachedStoreInfo().catch((): StoreInfo => ({}));
 
 export const categoriesOf = (products: StoreProduct[]) =>

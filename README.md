@@ -24,8 +24,8 @@ Staff share one sign-in (`/login`), which opens the area for their role.
 
 ## Roles
 - **cashier**: /pos (scan, invoice), look up and reprint sales, view online orders and standard reports. Never sees real cost (DB-enforced: `inventory.product_costs` and `orders.sale_item_costs` are admin-only).
-- **admin** (shown as Owner): only the features a developer approved: products & pricing (real cost / shown cost / selling price), stickers, reports with real + standard profit, online orders, refunds and voids (Admin > Sales), discounts.
-- **super_admin** (shown as Developer): everything, always + Features, receipt and sticker designs, shop details, users/roles.
+- **admin** (shown as Owner): only the features a developer approved: products & pricing (real cost / shown cost / selling price), stickers, receipt and sticker designs, reports with real + standard profit, online orders, refunds and voids (Admin > Sales), discounts.
+- **super_admin** (shown as Developer): everything, always + Features, shop details, users/roles.
 
 ### Features (Admin > Features)
 Each switch is a row `feature:<name>` in `app.settings`; no row means not approved. The database enforces it (`app.can('<name>')` in the policies and functions), so hiding a menu item is never the only protection.
@@ -58,7 +58,8 @@ They need the local Supabase containers. Run them one at a time: they set the sa
 - A sale or order is sent with an id and the total on screen: a retry after a lost connection is saved once, and a total that changed is refused.
 - The sale on screen and held sales are kept in that browser, so use one POS tab per till.
 - Reports > Till cash-up shows what the cash drawer should hold, before your opening float.
-- Product photos go to the public `products` storage bucket (created by migration 0010). Replaced photos are not deleted.
+- Product photos and pictures in designs go to the public `products` storage bucket (created by migration 0010). Replaced photos are not deleted.
+- Receipts and stickers are designed by clicking their parts, in Admin > Receipt design and Admin > Stickers. A receipt made before migration 0014 keeps its HTML design (`invoice_templates.html`) until someone saves in the editor. Links print as QR codes, because paper cannot be clicked. The refund slip is fixed (`REFUND_SLIP` in `lib/template.ts`).
 - "Standard" exports use the shown (declared) cost only.
 
 ## Drizzle (database browser and typed schema)

@@ -16,7 +16,7 @@ exception when raise_exception then
   if sqlerrm not like expect then raise exception using errcode = 'ZZ002', message = 'wrong error: ' || sqlerrm; end if;
 end $$;
 do $$
-declare all_f text[] := array['products','stickers','refunds','reports','discounts','online_shop','online_orders'];
+declare all_f text[] := array['products','stickers','refunds','reports','discounts','online_shop','online_orders','designs'];
   f text; pid uuid; sid uuid; other uuid; req uuid := gen_random_uuid(); items jsonb; back jsonb; web text; r jsonb; r2 jsonb;
 begin
   perform pg_temp.login('super_admin');
@@ -25,7 +25,7 @@ begin
 
   -- everything off: the developer keeps it all, the owner and cashier keep only the till
   foreach f in array all_f loop perform pg_temp.switch(f, false); end loop;
-  assert (select bool_and(app.can(x)) from unnest(all_f) x) and jsonb_array_length(public.me()->'features') = 7, 'a developer may use everything';
+  assert (select bool_and(app.can(x)) from unnest(all_f) x) and jsonb_array_length(public.me()->'features') = 8, 'a developer may use everything';
   other := public.create_sale(items, 10, 'cash', null);
   back := jsonb_build_array(jsonb_build_object('sale_item_id', (select id from orders.sale_items where sale_id = other), 'qty', 1));
   assert (public.overview(14)->>'low_count') is not null, 'a developer sees the overview';

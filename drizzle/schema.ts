@@ -1,4 +1,4 @@
-import { pgTable, pgSchema, index, foreignKey, unique, pgPolicy, uuid, text, numeric, timestamp, jsonb, boolean, check, integer, bigserial, primaryKey, bigint, pgView } from "drizzle-orm/pg-core"
+import { pgTable, pgSchema, index, foreignKey, unique, pgPolicy, uuid, text, numeric, timestamp, jsonb, boolean, integer, check, bigserial, primaryKey, bigint, pgView } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 export const orders = pgSchema("orders");
@@ -40,6 +40,32 @@ export const refundsInOrders = orders.table("refunds", {
 	pgPolicy("refunds_read", { as: "permissive", for: "select", to: ["authenticated"], using: sql`(( SELECT app.can('reports'::text) AS can) OR ( SELECT app.can('refunds'::text) AS can) OR (EXISTS ( SELECT 1
    FROM orders.sales s
   WHERE (s.id = refunds.sale_id))))` }),
+]);
+
+export const invoiceTemplatesInApp = app.table("invoice_templates", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	name: text().notNull(),
+	html: text().notNull(),
+	widthMm: integer("width_mm").default(80).notNull(),
+	isDefault: boolean("is_default").default(false).notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	layout: jsonb(),
+}, (table) => [
+	pgPolicy("inv_tpl_write", { as: "permissive", for: "update", to: ["authenticated"], using: sql`( SELECT app.can('designs'::text) AS can)`, withCheck: sql`( SELECT app.can('designs'::text) AS can)`  }),
+	pgPolicy("inv_tpl_read", { as: "permissive", for: "select", to: ["public"] }),
+]);
+
+export const stickerTemplatesInApp = app.table("sticker_templates", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	name: text().notNull(),
+	widthMm: numeric("width_mm").default('50').notNull(),
+	heightMm: numeric("height_mm").default('30').notNull(),
+	layout: jsonb().default([]).notNull(),
+	isDefault: boolean("is_default").default(false).notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	pgPolicy("stk_tpl_write", { as: "permissive", for: "update", to: ["authenticated"], using: sql`( SELECT app.can('designs'::text) AS can)`, withCheck: sql`( SELECT app.can('designs'::text) AS can)`  }),
+	pgPolicy("stk_tpl_read", { as: "permissive", for: "select", to: ["public"] }),
 ]);
 
 export const productsInInventory = inventory.table("products", {
@@ -179,31 +205,6 @@ export const profilesInApp = app.table("profiles", {
 	pgPolicy("profiles_read", { as: "permissive", for: "select", to: ["authenticated"], using: sql`((id = ( SELECT auth.uid() AS uid)) OR ( SELECT app.is_staff() AS is_staff))` }),
 	pgPolicy("profiles_super_delete", { as: "permissive", for: "delete", to: ["public"] }),
 	pgPolicy("profiles_super_write", { as: "permissive", for: "update", to: ["public"] }),
-]);
-
-export const invoiceTemplatesInApp = app.table("invoice_templates", {
-	id: uuid().defaultRandom().primaryKey().notNull(),
-	name: text().notNull(),
-	html: text().notNull(),
-	widthMm: integer("width_mm").default(80).notNull(),
-	isDefault: boolean("is_default").default(false).notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-}, (table) => [
-	pgPolicy("inv_tpl_write", { as: "permissive", for: "all", to: ["public"], using: sql`app.is_super()`, withCheck: sql`app.is_super()`  }),
-	pgPolicy("inv_tpl_read", { as: "permissive", for: "select", to: ["public"] }),
-]);
-
-export const stickerTemplatesInApp = app.table("sticker_templates", {
-	id: uuid().defaultRandom().primaryKey().notNull(),
-	name: text().notNull(),
-	widthMm: numeric("width_mm").default('50').notNull(),
-	heightMm: numeric("height_mm").default('30').notNull(),
-	layout: jsonb().default([]).notNull(),
-	isDefault: boolean("is_default").default(false).notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-}, (table) => [
-	pgPolicy("stk_tpl_write", { as: "permissive", for: "all", to: ["public"], using: sql`app.is_super()`, withCheck: sql`app.is_super()`  }),
-	pgPolicy("stk_tpl_read", { as: "permissive", for: "select", to: ["public"] }),
 ]);
 
 export const settingsInApp = app.table("settings", {

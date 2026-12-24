@@ -11,7 +11,7 @@ export default async function Page() {
   return (
     <div className="space-y-4 max-w-3xl">
       <h1>Features</h1>
-      <p className="text-muted">Choose what owners and cashiers can use. You can always use everything. Receipt and sticker designs, shop details, users and this page stay with developers.</p>
+      <p className="text-muted">Choose what owners and cashiers can use. You can always use everything. Shop details, users and this page stay with developers.</p>
       {error ? <Notice msg={{ kind: "error", text: `Could not load the features: ${error.message}` }} /> : (
         <ul className="card !py-0 divide-y divide-line">
           {(Object.keys(FEATURES) as Feature[]).map(f => <FeatureSwitch key={f} feature={f} on={on.has(`feature:${f}`)} />)}
