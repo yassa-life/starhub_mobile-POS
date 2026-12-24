@@ -3,13 +3,13 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Notice, { type Msg } from "@/components/Notice";
 import { printHtml } from "@/lib/print";
-import { loadReceiptSetup, printReceipt } from "@/lib/receipt";
+import { printReceipt } from "@/lib/receipt";
 import { getShop } from "@/lib/shop";
 import { REFUND_SLIP, renderTemplate } from "@/lib/template";
 import { cents, dateTime, money, PAYMENT } from "@/lib/format";
 
 type Item = { id: string; name: string; qty: number; unit_price: number; refund_items: { qty: number }[] };
-type Refund = { refund_no: string; amount: number; reason: string; created_at: string; refund_items: { qty: number; sale_items: { name: string } }[] };
+type Refund = { refund_no: string; amount: number; reason: string; paid_out: boolean; created_at: string; refund_items: { qty: number; sale_items: { name: string } }[] };
 type Sale = {
   id: string; invoice_no: string; channel: string; status: string; subtotal: number; discount: number; total: number;
   payment_method: string; customer_name: string | null; created_at: string; void_reason: string | null;
@@ -24,22 +24,26 @@ export default function SalesManager() {
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState("");
+  // one refund id per sale, kept until the server answers, even if the form is closed: items are refunded once
+  const [requests, setRequests] = useState<Record<string, string>>({});
+  const newRequest = (id: string) => setRequests(cur => ({ ...cur, [id]: crypto.randomUUID() }));
   const [msg, setMsg] = useState<Msg>(null);
 
   const load = useCallback(async () => {
     let query = sb.schema("orders").from("sales")
-      .select("id,invoice_no,channel,status,subtotal,discount,total,payment_method,customer_name,created_at,void_reason,sale_items(id,name,qty,unit_price,refund_items(qty)),refunds(refund_no,amount,reason,created_at,refund_items(qty,sale_items(name)))")
+      .select("id,invoice_no,channel,status,subtotal,discount,total,payment_method,customer_name,created_at,void_reason,sale_items(id,name,qty,unit_price,refund_items(qty)),refunds(refund_no,amount,reason,paid_out,created_at,refund_items(qty,sale_items(name)))")
       .order("created_at", { ascending: false }).limit(50);
     if (search) query = query.ilike("invoice_no", `%${search.replace(/[%_\\]/g, "\\$&")}%`);
     const { data, error } = await query;
     if (error) setMsg({ kind: "error", text: `Could not load sales: ${error.message}` });
-    setSales((data ?? []) as unknown as Sale[]);
+    setSales(cur => error ? cur ?? [] : data as unknown as Sale[]); // an open refund form must survive a failed reload
   }, [sb, search]);
   useEffect(() => { load(); }, [load]);
 
   async function printSlip(s: Sale, r: Refund) {
-    const [shop, { data: tpl }] = await Promise.all([getShop(sb),
+    const [shop, { data: tpl }] = await Promise.all([getShop(sb).catch(() => null),
       sb.schema("app").from("invoice_templates").select("width_mm").eq("is_default", true).limit(1).maybeSingle()]);
+    if (!shop) { setMsg({ kind: "error", text: "Could not load the shop details for the slip. Try again" }); return; }
     printHtml(renderTemplate(REFUND_SLIP, {
       shop_name: shop.name, shop_address: shop.address, shop_phone: shop.phone,
       refund_no: r.refund_no, invoice_no: s.invoice_no, date: dateTime(r.created_at), amount: money(r.amount), reason: r.reason,
@@ -71,17 +75,17 @@ export default function SalesManager() {
               {back > 0 && <span className="badge !bg-amber-50 !text-amber-900">Refunded {money(back)}</span>}
               <span className="flex-1 text-right tabular-nums font-semibold">LKR {money(s.total)}</span>
               {!voided && <button className="btn-ghost" aria-label={`Print receipt ${s.invoice_no}`} onClick={async () => {
-                if (!await printReceipt(sb, s.id, loadReceiptSetup(sb))) setMsg({ kind: "error", text: "Could not load the receipt. Try again" }); }}>Print receipt</button>}
-              {!voided && <button className="btn-ghost" aria-expanded={open === s.id} onClick={() => { setOpen(open === s.id ? "" : s.id); setMsg(null); }}>
+                if (!await printReceipt(sb, s.id)) setMsg({ kind: "error", text: "Could not load the receipt. Try again" }); }}>Print receipt</button>}
+              {!voided && <button className="btn-ghost" aria-expanded={open === s.id} onClick={() => { setOpen(open === s.id ? "" : s.id); setMsg(null); if (!requests[s.id]) newRequest(s.id); }}>
                 {open === s.id ? "Close" : "Refund or void"}</button>}
             </div>
             <p className="text-muted">{PAYMENT[s.payment_method] ?? s.payment_method}{s.customer_name ? ` · ${s.customer_name}` : ""}
               {s.void_reason ? ` · Void reason: ${s.void_reason}` : ""}</p>
             {s.refunds.length > 0 && <ul className="space-y-2">{s.refunds.map(r =>
               <li key={r.refund_no} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">
-                <span className="flex-1 min-w-48">{r.refund_no} · {dateTime(r.created_at)} · {money(r.amount)} · {r.reason}</span>
-                <button className="btn-ghost" aria-label={`Print refund slip ${r.refund_no}`} onClick={() => printSlip(s, r)}>Print slip</button></li>)}</ul>}
-            {open === s.id && <RefundForm sale={s} onDone={text => { setOpen(""); setMsg({ kind: "ok", text }); load(); }} />}
+                <span className="flex-1 min-w-48">{r.refund_no} · {dateTime(r.created_at)} · {money(r.amount)}{!r.paid_out && " (not paid yet)"} · {r.reason}</span>
+                {r.paid_out && <button className="btn-ghost" aria-label={`Print refund slip ${r.refund_no}`} onClick={() => printSlip(s, r)}>Print slip</button>}</li>)}</ul>}
+            {open === s.id && <RefundForm sale={s} request={requests[s.id]} answered={() => newRequest(s.id)} reload={load} onDone={text => { setOpen(""); setMsg({ kind: "ok", text }); load(); }} />}
           </section>
         );
       })}
@@ -89,15 +93,16 @@ export default function SalesManager() {
   );
 }
 
-function RefundForm({ sale, onDone }: { sale: Sale; onDone: (text: string) => void }) {
+function RefundForm({ sale, request, answered, reload, onDone }: { sale: Sale; request: string; answered: () => void; reload: () => void; onDone: (text: string) => void }) {
   const sb = createClient();
   const [ret, setRet] = useState<Record<string, number>>({});
   const [reason, setReason] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  // same rule as the server: the customer paid the price less their share of the discount
+  // same rule as the server: the customer's share of everything returned so far, less what was already paid back
   const share = sale.subtotal > 0 ? 1 - sale.discount / sale.subtotal : 1;
-  const amount = cents(sale.sale_items.reduce((a, i) => a + (ret[i.id] ?? 0) * i.unit_price * share, 0));
+  const back = sale.refunds.reduce((a, r) => a + Number(r.amount), 0);
+  const amount = Math.max(0, cents(cents(sale.sale_items.reduce((a, i) => a + (refunded(i) + (ret[i.id] ?? 0)) * i.unit_price * share, 0)) - back));
   const chosen = Object.entries(ret).filter(([, n]) => n > 0);
 
   async function run(kind: "refund" | "void") {
@@ -106,10 +111,24 @@ function RefundForm({ sale, onDone }: { sale: Sale; onDone: (text: string) => vo
     setBusy(true); setErr("");
     const { data, error } = kind === "void"
       ? await sb.rpc("void_sale", { sale: sale.id, reason })
-      : await sb.rpc("refund_sale", { sale: sale.id, reason, items: chosen.map(([sale_item_id, qty]) => ({ sale_item_id, qty })) });
-    setBusy(false);
-    if (error) { setErr(error.message); return; }
-    onDone(kind === "void" ? `${sale.invoice_no} voided. Give back LKR ${money(sale.total - sale.refunds.reduce((a, r) => a + Number(r.amount), 0))}` : `${data} saved. Give back LKR ${money(amount)}`);
+      : await sb.rpc("refund_sale", { sale: sale.id, reason, request, items: chosen.map(([sale_item_id, qty]) => ({ sale_item_id, qty })) });
+    if (!error || error.code) answered();
+    if (error) {
+      setBusy(false);
+      // no code: the answer was lost, so it may be saved. The reloaded list shows which
+      setErr(error.code ? error.message : "No answer from the server. Check the connection and try again. It will not be refunded twice");
+      reload(); return;
+    }
+    if (kind === "void") {
+      // read again: another device may have refunded part of it since this list loaded
+      const { data: refunds } = await sb.schema("orders").from("refunds").select("amount").eq("sale_id", sale.id);
+      onDone(refunds ? `${sale.invoice_no} voided. Give back LKR ${money(sale.total - refunds.reduce((a, r) => a + Number(r.amount), 0))}`
+        : `${sale.invoice_no} voided. Could not load the amount: give back the total less any refunds in the list`);
+      return;
+    }
+    const { data: saved } = await sb.schema("orders").from("refunds").select("amount,paid_out").eq("refund_no", data).maybeSingle();
+    onDone(!saved ? `${data} saved. The list shows the amount to give back`
+      : saved.paid_out ? `${data} saved. Give back LKR ${money(saved.amount)}` : `${data} saved. Nothing to give back: the customer now owes LKR ${money(saved.amount)} less`);
   }
 
   return (

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -10,24 +10,30 @@ import { cents, money, PAYMENT } from "@/lib/format";
 
 const PAY_HINT: Record<string, string> = { cod: "Pay in cash when your order arrives", bank_transfer: "We give you the account details when we call" };
 
+const REQUEST = "order-request"; // kept next to the cart, so a refresh after a lost answer is still the same order
+
 export default function CheckoutForm() {
   const router = useRouter();
   const { clear } = useCart();
   const { lines, changed, error, loading, reload, total } = useCartLines();
   const [f, setF] = useState({ name: "", phone: "", email: "", address: "", pay: "cod", note: "" });
   const [err, setErr] = useState("");
-  const [request] = useState(() => crypto.randomUUID()); // the same on every retry, so the order is placed once
+  const request = useRef(""); // the same on every retry, so the order is placed once
   const [busy, setBusy] = useState(false); // stays on after success, until the next page opens
 
   async function order(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setErr("");
+    try { request.current ||= localStorage.getItem(REQUEST) ?? ""; } catch {}
+    request.current ||= crypto.randomUUID();
+    try { localStorage.setItem(REQUEST, request.current); } catch {}
     const { data, error } = await createClient().rpc("place_online_order", {
       items: lines.map(l => ({ product_id: l.id, qty: l.qty })),
-      cname: f.name, cphone: f.phone, cemail: f.email, caddr: f.address, pay: f.pay, note: f.note, request, expected: cents(total),
+      cname: f.name, cphone: f.phone, cemail: f.email, caddr: f.address, pay: f.pay, note: f.note, request: request.current, expected: cents(total),
     });
+    // any clear answer ends this request. Without one the order may have arrived, so the next try must reuse the id
+    if (!error || error.code) { request.current = ""; try { localStorage.removeItem(REQUEST); } catch {} }
     if (error) {
-      // no code: the answer was lost, so the order may have arrived
       setErr(error.code ? `Your order was not placed: ${error.message}` : "No answer from the shop. Check your connection and place the order again. It will not be sent twice");
       setBusy(false);
       if (error.code) reload();

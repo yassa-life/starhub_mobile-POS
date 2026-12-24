@@ -16,8 +16,9 @@ export default function OrderStatus({ id, status }: { id: string; status: string
     // shows the new status at once; it falls back to the saved one if the change fails
     start(async () => {
       show(next);
-      const { error } = await createClient().rpc("set_order_status", { sale: id, new_status: next });
-      if (error) setErr(error.message); else router.refresh();
+      const { error } = await createClient().rpc("set_order_status", { sale: id, new_status: next, was: status });
+      if (error) setErr(error.message);
+      router.refresh(); // after an error too: the order may have been changed by someone else
     });
   }
   return (

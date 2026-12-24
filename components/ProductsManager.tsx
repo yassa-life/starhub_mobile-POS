@@ -12,9 +12,13 @@ type P = {
   selling_price: number; declared_cost: number; real_cost: number; stock: number; reorder_level: number;
   image_url: string; online_visible: boolean; active: boolean;
   stock_was?: number; // stock when the editor opened; lets the server keep sales made since
+  request?: string; // one id per opened editor, so saving again does not change the stock twice
 };
 const blank: P = { sku: "", name: "", description: "", category: "", selling_price: 0, declared_cost: 0,
   real_cost: 0, stock: 0, reorder_level: 0, image_url: "", online_visible: false, active: true };
+/** A database row with the empty values the form needs. */
+const toRow = (p: P, realCost?: number): P => ({ ...p, sku: p.sku ?? "", image_url: p.image_url ?? "",
+  selling_price: Number(p.selling_price), declared_cost: Number(p.declared_cost), real_cost: Number(realCost ?? 0) });
 const NARROW_HIDE = ["Shown cost", "Profit (real)"]; // columns dropped on narrow screens; the edit form has both costs
 
 const PHOTO_PX = 1000;
@@ -46,13 +50,24 @@ export default function ProductsManager() {
     // never show products with missing costs: saving one would overwrite its real cost with 0
     if (e) { setMsg({ kind: "error", text: `Could not load products: ${e.message}` }); setRows(cur => cur ?? []); return; }
     const cm = new Map(costs.map(c => [c.product_id, Number(c.real_cost)]));
-    setRows(prods.map(p => ({ ...p, sku: p.sku ?? "", image_url: p.image_url ?? "",
-      selling_price: Number(p.selling_price), declared_cost: Number(p.declared_cost),
-      real_cost: cm.get(p.id) ?? 0 })));
+    setRows(prods.map(p => toRow(p, cm.get(p.id))));
   }, [sb]);
   useEffect(() => { load(); }, [load]);
 
-  const open = (p: P) => { setErr(""); setMsg(null); setEdit({ ...p, ...(p.id ? { stock_was: p.stock } : {}) }); };
+  // reads the product again: the list may be hours old, and saving writes every field
+  async function open(p: P) {
+    setErr(""); setMsg(null);
+    if (!p.id) { setEdit({ ...p, request: crypto.randomUUID() }); return; }
+    setBusy(true);
+    const [{ data, error: e1 }, { data: cost, error: e2 }] = await Promise.all([
+      sb.schema("inventory").from("products").select("*").eq("id", p.id).single(),
+      sb.schema("inventory").from("product_costs").select("*").eq("product_id", p.id).maybeSingle(),
+    ]);
+    setBusy(false);
+    const e = e1 ?? e2;
+    if (e) { setMsg({ kind: "error", text: `Could not open ${p.name}: ${e.message}` }); return; }
+    setEdit({ ...toRow(data, cost?.real_cost), stock_was: data.stock, request: crypto.randomUUID() });
+  }
 
   async function save(ev: React.FormEvent) {
     ev.preventDefault();
@@ -60,11 +75,16 @@ export default function ProductsManager() {
     setBusy(true); setErr("");
     const { error } = await sb.rpc("save_product", { p: { ...edit, name: edit.name.trim(), sku: edit.sku.trim() } });
     setBusy(false);
-    if (error) { setErr(error.code === "23505" ? "Another product already uses this SKU or barcode" : error.message); load(); return; }
+    if (error) {
+      // no code: the answer was lost, so it may be saved
+      setErr(!error.code ? "No answer from the server. Check the connection and save again. The stock will not change twice"
+        : error.code === "23505" ? "Another product already uses this SKU or barcode" : error.message);
+      load(); return;
+    }
     setEdit(null); setMsg({ kind: "ok", text: `${edit.name.trim()} saved` }); load();
   }
   async function addPhoto(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const file = e.target.files?.[0], request = edit?.request;
     e.target.value = ""; // lets the same file be picked again after an error
     if (!file) return;
     setBusy(true); setErr("");
@@ -73,7 +93,7 @@ export default function ProductsManager() {
       const bucket = sb.storage.from("products");
       const { data, error } = await bucket.upload(`${crypto.randomUUID()}.${photo.type.split("/")[1]}`, photo, { contentType: photo.type, cacheControl: "31536000" });
       if (error) setErr(`Photo not uploaded: ${error.message}`);
-      else setEdit(cur => cur && { ...cur, image_url: bucket.getPublicUrl(data.path).data.publicUrl });
+      else setEdit(cur => cur?.request !== request ? cur : cur && { ...cur, image_url: bucket.getPublicUrl(data.path).data.publicUrl });
     } catch { setErr("This file is not a photo the browser can read. Try a JPG or PNG"); }
     setBusy(false);
   }
@@ -112,7 +132,7 @@ export default function ProductsManager() {
               <td className={"td num max-xl:hidden " + (r.selling_price < r.real_cost ? "text-red-700" : "")}>{money(r.selling_price - r.real_cost)}</td>
               <td className="td num">{r.stock <= r.reorder_level && <span className="badge !bg-red-50 !text-red-800 mr-2">{r.stock < 1 ? "Out" : "Low"}</span>}{r.stock}</td>
               <td className="td"><div className="flex gap-2 justify-end">
-                <button className="btn-ghost" aria-label={`Edit ${r.name}`} onClick={() => open(r)}>Edit</button>
+                <button className="btn-ghost" aria-label={`Edit ${r.name}`} disabled={busy} onClick={() => open(r)}>Edit</button>
                 <a className="btn-ghost" aria-label={`Print stickers for ${r.name}`} href={`/admin/stickers?p=${r.id}`}>Stickers</a></div></td>
             </tr>))}</tbody>
         </table>

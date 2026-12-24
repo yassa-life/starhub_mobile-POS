@@ -18,6 +18,10 @@ Next.js + Supabase. Free hosting: Vercel + Supabase free tier.
 
 Staff share one sign-in (`/login`), which opens the area for their role.
 
+## Online orders and stock
+- An online order takes its items out of stock at once. Confirm or cancel new orders soon: unconfirmed orders can hold at most 20 of one product together (`max_pending` in migration `0011`), after which shoppers are asked to call the shop.
+- This limits fake orders but does not stop them. A product with 20 or fewer in stock can still be held until you cancel the order.
+
 ## Roles
 - **cashier**: /pos (scan, invoice), view online orders and standard reports. Never sees real cost (DB-enforced: `inventory.product_costs` and `orders.sale_item_costs` are admin-only).
 - **admin** (shown as Owner): products & pricing (real cost / shown cost / selling price), print stickers, reports with real + standard profit, manage online orders, refunds and voids (Admin > Sales).
