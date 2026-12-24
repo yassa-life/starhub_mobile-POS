@@ -106,7 +106,7 @@ for (const who of ["visitor", "off"]) {
   hidden(who, "settings", "/rest/v1/settings", "app");
   hidden(who, "other staff", "/rest/v1/profiles?active=is.true", "app");
   rpc(who, "create_sale", sell); rpc(who, "save_product", edit); rpc(who, "refund_sale", refund);
-  rpc(who, "sales_report", period); rpc(who, "overview", { days: 14 });
+  rpc(who, "sales_report", period); rpc(who, "overview", { days: 14 }); rpc(who, "selling_rates", {});
   refused(who, "change shop prices", "PATCH", `/rest/v1/store_products?id=eq.${pid}`, { body: { selling_price: 1 } });
 }
 rpc("visitor", "place_online_order", { items: [{ product_id: pid, qty: 1 }], cname: "x", cphone: "0770000000", cemail: "", caddr: "x", pay: "cod", note: "" });

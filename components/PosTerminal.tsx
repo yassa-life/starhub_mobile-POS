@@ -6,14 +6,17 @@ import { fetchAll } from "@/lib/supabase/fetchAll";
 import Icon from "@/components/Icon";
 import ProductImage from "@/components/ProductImage";
 import Notice, { type Msg } from "@/components/Notice";
+import StockLeft from "@/components/StockLeft";
 import { printReceipt } from "@/lib/receipt";
 import { cents, money, PAYMENT } from "@/lib/format";
+import { LEVELS, stockOutlook, type StockLevel } from "@/lib/stock";
+import { toast } from "@/lib/toast";
 
 // the camera reader is large and most tills use a USB scanner, so it loads when the camera is opened
 const Scanner = dynamic(() => import("@/components/Scanner"), { ssr: false, loading: () => <p role="status" className="text-sm text-muted">Starting the camera…</p> });
 
 type Line = { id: string; name: string; price: number; qty: number; stock: number };
-type Product = { id: string; name: string; sku: string | null; barcode: string; category: string; selling_price: number; stock: number; image_url: string | null };
+type Product = { id: string; name: string; sku: string | null; barcode: string; category: string; selling_price: number; stock: number; reorder_level: number; image_url: string | null };
 
 /** A sale not completed yet. `request` is set once it was sent, and stays the same on every retry. */
 type Draft = { cart: Line[]; discount: string; customer: string; pay: string; request: string };
@@ -33,6 +36,7 @@ function refresh(lines: Line[], products: Product[]) {
   return { kept, notes };
 }
 
+const LOW = "\n"; // the "Low stock" choice; a real category is trimmed, so it can never be this
 const TILES = 60; // enough to pick from; searching narrows the rest
 const SCAN_KEYS = 4, SCAN_MS = 50; // shortcut: a guess at scanner speed, raise SCAN_MS if a slow Bluetooth scanner gets no warning
 const isOld = (loadedAt: number) => Date.now() - loadedAt > 5 * 60_000; // how old the product list may get before a sale refreshes it
@@ -41,6 +45,7 @@ const NOTES = [500, 1000, 5000]; // LKR notes a customer is likely to hand over
 export default function PosTerminal({ cashierName, canDiscount }: { cashierName: string; canDiscount: boolean }) {
   const sb = createClient();
   const [products, setProducts] = useState<Product[] | null>(null);
+  const [rates, setRates] = useState<Record<string, number> | null>(null); // units sold per day, by product
   const [cart, setCart] = useState<Line[]>([]);
   const [code, setCode] = useState("");
   const [category, setCategory] = useState("");
@@ -60,6 +65,7 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
   const missed = useRef<string[]>([]); // scanned while saving, so not in that sale
   const loadedAt = useRef(0); // when the product list was last read
   const shownSale = useRef(0); // changes when another sale is put on screen
+  const levels = useRef<Map<string, StockLevel> | null>(null); // stock levels already warned about
 
   const discount = canDiscount ? Number(discountText) : 0;
   const cash = Number(cashText);
@@ -71,8 +77,12 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
   // with `lines` (the sale on screen), also brings that sale up to date and says what changed
   const loadProducts = useCallback(async (lines?: Line[]) => {
     const at = shownSale.current;
+    sb.rpc("selling_rates").then(({ data, error }) => {
+      if (error?.code) toast({ kind: "warn", text: `Stock colours only use the reorder levels now. The selling rate did not load: ${error.message}` });
+      setRates(cur => data ?? cur ?? {});
+    });
     const { data, error } = await fetchAll<Product>((a, b) => sb.schema("inventory").from("products")
-      .select("id,name,sku,barcode,category,selling_price,stock,image_url").eq("active", true).order("name").order("id").range(a, b));
+      .select("id,name,sku,barcode,category,selling_price,stock,reorder_level,image_url").eq("active", true).order("name").order("id").range(a, b));
     if (error) setMsg({ kind: "error", text: `Could not load products: ${error.message}` });
     else loadedAt.current = Date.now();
     setProducts(cur => error ? cur ?? [] : data);
@@ -97,10 +107,25 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
     if (restored) try { localStorage.setItem(STORE, JSON.stringify({ current: { cart, discount: discountText, customer, pay, request }, held })); } catch {}
   }, [restored, cart, discountText, customer, pay, request, held]);
 
+  // warns once when the till opens, then each time a product gets closer to running out
+  useEffect(() => {
+    if (!products?.length || !rates) return;
+    const before = levels.current;
+    const now = products.map(p => ({ ...p, ...stockOutlook(p, rates[p.id] ?? 0) }));
+    levels.current = new Map(now.map(p => [p.id, p.level]));
+    const worse = now.filter(p => before ? LEVELS.indexOf(p.level) > LEVELS.indexOf(before.get(p.id) ?? "ok") : p.level === "low" || p.level === "soon")
+      .sort((a, b) => LEVELS.indexOf(b.level) - LEVELS.indexOf(a.level));
+    if (!worse.length) return;
+    const more = worse.length > 3 ? `, and ${worse.length - 3} more` : "";
+    toast({ kind: "warn", text: `Time to restock. ${worse.slice(0, 3).map(p => `${p.name}: ${p.text.toLowerCase()}`).join("; ")}${more}` });
+  }, [products, rates]);
+
+  const isLow = (p: Product) => stockOutlook(p, rates?.[p.id] ?? 0).level !== "ok";
+  const lowCount = (products ?? []).filter(isLow).length;
   const term = code.trim().toLowerCase();
   const categories = [...new Set((products ?? []).map(p => p.category.trim()).filter(Boolean))].sort();
   // a search always looks through every category
-  const matches = (products ?? []).filter(p => (term || !category || p.category.trim() === category) && `${p.name} ${p.sku ?? ""} ${p.barcode} ${p.category}`.toLowerCase().includes(term));
+  const matches = (products ?? []).filter(p => (term || !category || (category === LOW ? isLow(p) : p.category.trim() === category)) && `${p.name} ${p.sku ?? ""} ${p.barcode} ${p.category}`.toLowerCase().includes(term));
 
   /** Says an item was not added. While saving, checkout repeats it in its own message. */
   function skip(what: string) {
@@ -226,11 +251,11 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
           <button className="btn-ghost" aria-expanded={camera} onClick={() => setCamera(c => !c)}>{camera ? "Close camera" : "Camera"}</button>
         </div>
         {camera && <Scanner onScan={add} />}
-        {categories.length > 0 && (
+        {(categories.length > 0 || lowCount > 0) && (
           <div role="group" aria-label="Category" className="flex gap-2 overflow-x-auto shrink-0 p-0.5">
-            {["", ...categories].map(c => (
+            {["", ...(lowCount || category === LOW ? [LOW] : []), ...categories].map(c => (
               <button key={c} aria-pressed={category === c} onClick={() => { setCategory(c); setCode(""); }}
-                className={`${chip} ${category === c ? "bg-ink border-ink text-page" : "bg-surface border-control hover:bg-hover"}`}>{c || "All"}</button>))}
+                className={`${chip} ${category === c ? "bg-ink border-ink text-page" : "bg-surface border-control hover:bg-hover"}`}>{c === LOW ? `Low stock · ${lowCount}` : c || "All"}</button>))}
           </div>)}
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 auto-rows-max content-start max-h-[45dvh] lg:max-h-none lg:flex-1 min-h-0 overflow-auto p-0.5">
           {matches.slice(0, TILES).map(p => (
@@ -239,18 +264,20 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
               <span className="flex-1 w-full flex gap-3"><span className="font-medium flex-1 min-w-0 break-words">{p.name}</span>
                 {p.image_url && <ProductImage src={p.image_url} className="size-12 rounded-lg shrink-0" />}</span>
               <span className="w-full flex flex-wrap items-baseline justify-between gap-x-2 tabular-nums"><span className="text-base font-semibold">{money(p.selling_price)}</span>
-                <span className="text-muted">{p.stock < 1 ? "Out of stock" : `${p.stock} left`}</span></span>
+                <StockLeft product={p} perDay={rates && (rates[p.id] ?? 0)} /></span>
             </button>))}
         </div>
         {!products && <p role="status" className="text-sm text-muted">Loading products…</p>}
-        {products && !matches.length && <p className="text-sm text-muted">{term ? `Nothing matches “${code.trim()}”` : "No active products yet"}</p>}
+        {products && !matches.length && <p className="text-sm text-muted">{term ? `Nothing matches “${code.trim()}”` : category === LOW ? "Everything has enough stock" : "No active products yet"}</p>}
         {matches.length > TILES && <p className="text-sm text-muted">Showing {TILES} of {matches.length}. Search to narrow the list</p>}
       </section>
 
       <section aria-label="Current sale" className="bg-surface border-t lg:border-t-0 lg:border-l border-line flex flex-col min-h-0">
-        <div className="p-4 pb-2 space-y-3">
+        <div className="px-4 pt-4 empty:hidden max-lg:sticky max-lg:top-0 max-lg:z-5">
           <Notice msg={msg}>{lastSale && !cart.length && !busy && (
             <button className="btn-ghost" onClick={async () => { focusScan(); if (!await printReceipt(sb, lastSale, cashierName)) setMsg({ kind: "error", text: "Could not load the receipt. Try again" }); }}>Print again</button>)}</Notice>
+        </div>
+        <div className="p-4 pb-2 space-y-3">
           <div className="flex items-center justify-between min-h-11">
             <h2 className="!text-lg">Current sale{count > 0 && <span className="text-muted font-normal"> · {count} {count === 1 ? "item" : "items"}</span>}</h2>
             {cart.length > 0 && <span className="flex gap-2"><button className="btn-ghost" disabled={busy} onClick={hold}>Hold</button>

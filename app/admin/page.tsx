@@ -4,10 +4,11 @@ import { can, requireFeature } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 import Notice from "@/components/Notice";
 import SalesChart from "@/components/SalesChart";
+import StockLeft from "@/components/StockLeft";
 import { dateTime, money } from "@/lib/format";
 
 const DAYS = 14;
-type Data = { days: { day: string; total: number }[]; invoices_today: number; low_count: number; low: { id: string; name: string; stock: number }[] };
+type Data = { days: { day: string; total: number }[]; invoices_today: number; low_count: number; low: { id: string; name: string; stock: number; reorder_level: number; per_day: number | null }[] };
 
 export default async function Overview() {
   const p = await requireFeature("reports");
@@ -48,8 +49,8 @@ export default async function Overview() {
         <section className="card !p-5">
           <div className="flex justify-between items-baseline"><h2>Low stock</h2>{products && <Link href="/admin/products" className="text-sm text-link hover:underline">All products</Link>}</div>
           <ul className="divide-y divide-line text-sm mt-2">{low.map(s => (
-            <li key={s.id} className="py-3 flex justify-between gap-4"><span className="min-w-0 break-words font-medium">{s.name}</span><span className={`num ${s.stock < 1 ? "text-red-700" : ""}`}>{s.stock < 1 ? "Out of stock" : `${s.stock} left`}</span></li>))}</ul>
-          {!low.length && <p className="text-sm text-muted py-3">Everything is above its reorder level</p>}
+            <li key={s.id} className="py-3 flex justify-between gap-4"><span className="min-w-0 break-words font-medium">{s.name}</span><span className="num"><StockLeft product={s} perDay={s.per_day ?? 0} /></span></li>))}</ul>
+          {!low.length && <p className="text-sm text-muted py-3">Everything has enough stock for a week and is above its reorder level</p>}
         </section>
       </div>
     </div>

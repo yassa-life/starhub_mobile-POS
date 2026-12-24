@@ -31,6 +31,17 @@ Staff share one sign-in (`/login`), which opens the area for their role.
 Each switch is a row `feature:<name>` in `app.settings`; no row means not approved. The database enforces it (`app.can('<name>')` in the policies and functions), so hiding a menu item is never the only protection.
 To add one: insert its row in a migration, check `app.can('<name>')` in the policies and functions it needs, add its label to `lib/features.ts` and guard the page with `requireFeature`.
 
+## Stock warnings
+Each product has a dot in the POS and in Admin > Products. It compares the stock with the units sold per day over the last 30 days (`selling_rates`, migration `0013`):
+- **green**: enough for a week or more
+- **yellow**: runs out within a week, or is at its reorder level
+- **red**: runs out within 3 days, or is out of stock
+
+The POS shows a popup when it opens and when a product gets closer to running out. The limits are in `lib/stock.ts`; the overview uses the same week in the database.
+
+## Install as an app
+Staff pages offer to install the POS as an app (Chrome, Edge, Android). On an iPhone or iPad: Share > Add to Home Screen. Installing needs HTTPS, and the app needs a connection to sell. After changing `app/icon.svg`, make `public/icon-192.png`, `public/icon-512.png` and `app/apple-icon.png` (180 px) again.
+
 ## Devices
 USB/Bluetooth scanners work as keyboard input in the POS box — no change needed. The sticker printer prints through the browser at the template's mm size.
 

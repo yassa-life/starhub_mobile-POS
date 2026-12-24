@@ -3,10 +3,12 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAll } from "@/lib/supabase/fetchAll";
 import ProductImage from "@/components/ProductImage";
+import StockLeft from "@/components/StockLeft";
 import Modal from "@/components/Modal";
 import BatchProducts from "@/components/BatchProducts";
 import Notice, { type Msg } from "@/components/Notice";
 import { dateTime, money } from "@/lib/format";
+import { toast } from "@/lib/toast";
 
 type P = {
   id?: string; sku: string; barcode?: string; name: string; description: string; category: string;
@@ -37,6 +39,7 @@ async function shrink(file: File) {
 export default function ProductsManager({ canPrint }: { canPrint: boolean }) {
   const sb = createClient();
   const [rows, setRows] = useState<P[] | null>(null);
+  const [rates, setRates] = useState<Record<string, number> | null>(null); // units sold per day, by product
   const [edit, setEdit] = useState<P | null>(null);
   const [batch, setBatch] = useState(false);
   const [q, setQ] = useState("");
@@ -45,6 +48,10 @@ export default function ProductsManager({ canPrint }: { canPrint: boolean }) {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
+    sb.rpc("selling_rates").then(({ data, error }) => {
+      if (error?.code) toast({ kind: "warn", text: `Stock colours only use the reorder levels now. The selling rate did not load: ${error.message}` });
+      setRates(cur => data ?? cur ?? {});
+    });
     const [{ data: prods, error: e1 }, { data: costs, error: e2 }] = await Promise.all([
       fetchAll<P & { id: string }>((a, b) => sb.schema("inventory").from("products").select("*").order("name").order("id").range(a, b)),
       fetchAll<{ product_id: string; real_cost: number }>((a, b) => sb.schema("inventory").from("product_costs").select("*").order("product_id").range(a, b)),
@@ -136,7 +143,8 @@ export default function ProductsManager({ canPrint }: { canPrint: boolean }) {
               <td className="td num max-xl:hidden">{money(r.declared_cost)}</td>
               <td className="td num">{money(r.real_cost)}</td>
               <td className={"td num max-xl:hidden " + (r.selling_price < r.real_cost ? "text-red-700" : "")}>{money(r.selling_price - r.real_cost)}</td>
-              <td className="td num">{r.stock <= r.reorder_level && <span className="badge !bg-red-50 !text-red-800 mr-2">{r.stock < 1 ? "Out" : "Low"}</span>}{r.stock}</td>
+              <td className="td num"><StockLeft product={r} perDay={rates && (rates[r.id!] ?? 0)} />
+                {(rates?.[r.id!] ?? 0) * 7 >= 1 && <span className="block text-muted">Sells about {Math.round(rates![r.id!] * 7)} a week</span>}</td>
               <td className="td"><div className="flex gap-2 justify-end">
                 <button className="btn-ghost" aria-label={`Edit ${r.name}`} disabled={busy} onClick={() => open(r)}>Edit</button>
                 {canPrint && <a className="btn-ghost" aria-label={`Print stickers for ${r.name}`} href={`/admin/stickers?p=${r.id}`}>Stickers</a>}</div></td>
