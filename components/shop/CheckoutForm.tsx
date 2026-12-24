@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import Notice from "@/components/Notice";
 import { EmptyCart } from "@/components/shop/CartView";
 import { useCart, useCartLines } from "@/components/shop/CartProvider";
-import { money, PAYMENT } from "@/lib/format";
+import { cents, money, PAYMENT } from "@/lib/format";
 
 const PAY_HINT: Record<string, string> = { cod: "Pay in cash when your order arrives", bank_transfer: "We give you the account details when we call" };
 
@@ -16,6 +16,7 @@ export default function CheckoutForm() {
   const { lines, changed, error, loading, reload, total } = useCartLines();
   const [f, setF] = useState({ name: "", phone: "", email: "", address: "", pay: "cod", note: "" });
   const [err, setErr] = useState("");
+  const [request] = useState(() => crypto.randomUUID()); // the same on every retry, so the order is placed once
   const [busy, setBusy] = useState(false); // stays on after success, until the next page opens
 
   async function order(e: React.FormEvent) {
@@ -23,9 +24,15 @@ export default function CheckoutForm() {
     setBusy(true); setErr("");
     const { data, error } = await createClient().rpc("place_online_order", {
       items: lines.map(l => ({ product_id: l.id, qty: l.qty })),
-      cname: f.name, cphone: f.phone, cemail: f.email, caddr: f.address, pay: f.pay, note: f.note,
+      cname: f.name, cphone: f.phone, cemail: f.email, caddr: f.address, pay: f.pay, note: f.note, request, expected: cents(total),
     });
-    if (error) { setErr(`Your order was not placed: ${error.message}`); setBusy(false); reload(); return; }
+    if (error) {
+      // no code: the answer was lost, so the order may have arrived
+      setErr(error.code ? `Your order was not placed: ${error.message}` : "No answer from the shop. Check your connection and place the order again. It will not be sent twice");
+      setBusy(false);
+      if (error.code) reload();
+      return;
+    }
     router.replace(`/order-received?no=${encodeURIComponent(data as string)}`);
     clear();
   }

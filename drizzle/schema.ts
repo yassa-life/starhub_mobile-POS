@@ -2,11 +2,11 @@ import { pgTable, pgSchema, index, foreignKey, unique, pgPolicy, uuid, text, num
 import { sql } from "drizzle-orm"
 
 export const orders = pgSchema("orders");
+export const inventory = pgSchema("inventory");
 // owned by Supabase Auth; only the id is needed, for the foreign key
 export const usersInAuth = pgSchema("auth").table("users", { id: uuid().primaryKey().notNull() });
 
 export const app = pgSchema("app");
-export const inventory = pgSchema("inventory");
 export const userRoleInApp = app.enum("user_role", ['super_admin', 'admin', 'cashier'])
 export const channelInOrders = orders.enum("channel", ['store', 'online'])
 export const saleStatusInOrders = orders.enum("sale_status", ['completed', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'])
@@ -25,6 +25,7 @@ export const refundsInOrders = orders.table("refunds", {
 	byUser: uuid("by_user").default(sql`auth.uid()`),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
+	index("refunds_created_idx").using("btree", table.createdAt.asc().nullsLast().op("timestamptz_ops")),
 	index("refunds_sale_id_idx").using("btree", table.saleId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.saleId],
@@ -52,9 +53,13 @@ export const salesInOrders = orders.table("sales", {
 	total: numeric({ precision: 12, scale:  2 }).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	voidReason: text("void_reason"),
+	requestId: uuid("request_id"),
+	voidedAt: timestamp("voided_at", { withTimezone: true, mode: 'string' }),
 }, (table) => [
+	index("sales_channel_status_created_idx").using("btree", table.channel.asc().nullsLast().op("enum_ops"), table.status.asc().nullsLast().op("enum_ops"), table.createdAt.desc().nullsFirst().op("timestamptz_ops")),
 	index("sales_created_at_idx").using("btree", table.createdAt.asc().nullsLast().op("timestamptz_ops")),
 	unique("sales_invoice_no_key").on(table.invoiceNo),
+	unique("sales_request_id_key").on(table.requestId),
 	pgPolicy("sales_admin", { as: "permissive", for: "all", to: ["public"], using: sql`app.is_admin()`, withCheck: sql`app.is_admin()`  }),
 	pgPolicy("sales_read", { as: "permissive", for: "select", to: ["public"] }),
 ]);
@@ -156,6 +161,7 @@ export const stockMovementsInInventory = inventory.table("stock_movements", {
 	byUser: uuid("by_user").default(sql`auth.uid()`),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 }, (table) => [
+	index("stock_movements_product_idx").using("btree", table.productId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.productId],
 			foreignColumns: [productsInInventory.id],
@@ -173,6 +179,7 @@ export const saleItemsInOrders = orders.table("sale_items", {
 	unitPrice: numeric("unit_price", { precision: 12, scale:  2 }).notNull(),
 	declaredCost: numeric("declared_cost", { precision: 12, scale:  2 }).default('0').notNull(),
 }, (table) => [
+	index("sale_items_product_idx").using("btree", table.productId.asc().nullsLast().op("uuid_ops")),
 	index("sale_items_sale_id_idx").using("btree", table.saleId.asc().nullsLast().op("uuid_ops")),
 	foreignKey({
 			columns: [table.saleId],

@@ -6,13 +6,16 @@ import Icon from "@/components/Icon";
 import ProductImage from "@/components/ProductImage";
 import Scanner from "@/components/Scanner";
 import Notice, { type Msg } from "@/components/Notice";
-import { renderTemplate } from "@/lib/template";
-import { printHtml } from "@/lib/print";
-import { getShop } from "@/lib/shop";
-import { cents, dateTime, money, PAYMENT } from "@/lib/format";
+import { loadReceiptSetup, printReceipt } from "@/lib/receipt";
+import { cents, money, PAYMENT } from "@/lib/format";
 
 type Line = { id: string; name: string; price: number; qty: number; stock: number };
 type Product = { id: string; name: string; sku: string | null; barcode: string; category: string; selling_price: number; stock: number; image_url: string | null };
+
+/** A sale not completed yet. `request` is set once it was sent, and stays the same on every retry. */
+type Draft = { cart: Line[]; discount: string; customer: string; pay: string; request: string };
+const EMPTY: Draft = { cart: [], discount: "", customer: "", pay: "cash", request: "" };
+const STORE = "pos-sales"; // shortcut: one per browser, so use one POS tab per till; key it by tab if that changes
 
 const TILES = 60; // enough to pick from; searching narrows the rest
 const NOTES = [500, 1000, 5000]; // LKR notes a customer is likely to hand over
@@ -31,6 +34,9 @@ export default function PosTerminal({ cashierName }: { cashierName: string }) {
   const [msg, setMsg] = useState<Msg>(null);
   const [lastSale, setLastSale] = useState("");
   const [busy, setBusy] = useState(false);
+  const [request, setRequest] = useState("");
+  const [held, setHeld] = useState<Draft[]>([]);
+  const [restored, setRestored] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const discount = Number(discountText);
@@ -40,13 +46,32 @@ export default function PosTerminal({ cashierName }: { cashierName: string }) {
   const badDiscount = cart.length > 0 && (discount < 0 || discount > subtotal);
   const shortCash = pay === "cash" && cashText !== "" && !badDiscount && cash < total;
 
-  const loadProducts = useCallback(async () => {
+  // `refreshCart` also brings the current sale up to date with the latest prices and stock
+  const loadProducts = useCallback(async (refreshCart = false) => {
     const { data, error } = await fetchAll<Product>((a, b) => sb.schema("inventory").from("products")
       .select("id,name,sku,barcode,category,selling_price,stock,image_url").eq("active", true).order("name").order("id").range(a, b));
     if (error) setMsg({ kind: "error", text: `Could not load products: ${error.message}` });
     setProducts(cur => error ? cur ?? [] : data);
+    if (refreshCart && !error) setCart(cur => cur.flatMap(l => {
+      const p = data.find(x => x.id === l.id);
+      return p && p.stock > 0 ? [{ ...l, name: p.name, price: Number(p.selling_price), stock: p.stock, qty: Math.min(l.qty, p.stock) }] : [];
+    }));
   }, [sb]);
-  useEffect(() => { loadProducts(); }, [loadProducts]);
+
+  // the sale on screen and held sales survive a reload or a closed browser
+  useEffect(() => {
+    let d = EMPTY;
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE) ?? "null");
+      if (saved) { d = { ...EMPTY, ...saved.current }; setHeld(saved.held); }
+    } catch { /* unreadable: start empty */ }
+    setCart(d.cart); setDiscountText(d.discount); setCustomer(d.customer); setPay(d.pay); setRequest(d.request);
+    setRestored(true);
+    loadProducts(!d.request); // a sale already sent must be retried exactly as it was
+  }, [loadProducts]);
+  useEffect(() => {
+    if (restored) try { localStorage.setItem(STORE, JSON.stringify({ current: { cart, discount: discountText, customer, pay, request }, held })); } catch {}
+  }, [restored, cart, discountText, customer, pay, request, held]);
 
   const term = code.trim().toLowerCase();
   const categories = [...new Set((products ?? []).map(p => p.category.trim()).filter(Boolean))].sort();
@@ -85,35 +110,43 @@ export default function PosTerminal({ cashierName }: { cashierName: string }) {
   // keep the scanner box ready; skipped on touch devices, where focus opens the keyboard
   useEffect(() => { if (window.matchMedia("(pointer: fine)").matches) input.current?.focus(); }, [cart.length]);
 
-  /** Loads the saved sale and the invoice template, then prints. Returns the sale, or null if it could not print. */
-  async function printReceipt(sid: string) {
-    const [{ data: sale }, { data: items }, { data: tpl }, s] = await Promise.all([
-      sb.schema("orders").from("sales").select("*").eq("id", sid).single(),
-      sb.schema("orders").from("sale_items").select("*").eq("sale_id", sid),
-      sb.schema("app").from("invoice_templates").select("*").eq("is_default", true).limit(1).single(),
-      getShop(sb),
-    ]);
-    if (!sale || !items || !tpl) return null;
-    printHtml(renderTemplate(tpl.html, {
-      shop_name: s.name, shop_address: s.address, shop_phone: s.phone,
-      invoice_no: sale.invoice_no, date: dateTime(sale.created_at), cashier: cashierName,
-      customer_name: sale.customer_name ?? "", subtotal: money(sale.subtotal), discount: money(sale.discount),
-      total: money(sale.total), payment_method: PAYMENT[sale.payment_method] ?? sale.payment_method,
-      items: items.map(i => ({ name: i.name, qty: i.qty, unit_price: money(i.unit_price), line_total: money(i.qty * i.unit_price) })),
-    }), tpl.width_mm);
-    return sale;
+  // the receipt design and shop details rarely change: load them once per visit, not once per sale
+  const receiptSetup = useRef<ReturnType<typeof loadReceiptSetup> | null>(null);
+  function print(sid: string) {
+    receiptSetup.current ??= loadReceiptSetup(sb).catch(e => { receiptSetup.current = null; throw e; }); // try again on the next sale
+    return printReceipt(sb, sid, receiptSetup.current, cashierName);
+  }
+
+  function open(d: Draft) {
+    setCart(d.cart); setDiscountText(d.discount); setCustomer(d.customer); setPay(d.pay); setRequest(d.request); setCashText("");
+  }
+  const current: Draft = { cart, discount: discountText, customer, pay, request };
+  function hold() { setHeld([...held, current]); open(EMPTY); setMsg(null); }
+  function resume(d: Draft) {
+    setHeld([...held.filter(h => h !== d), ...(cart.length ? [current] : [])]); // swaps with the sale on screen
+    open(d); setMsg(null); loadProducts(!d.request);
   }
 
   async function checkout() {
     setBusy(true); setMsg(null);
+    // the same id is sent on every retry, so the database saves this sale once
+    const id = request || crypto.randomUUID();
+    setRequest(id);
     const { data: sid, error } = await sb.rpc("create_sale", {
-      items: cart.map(l => ({ product_id: l.id, qty: l.qty })), discount, pay, cname: customer.trim() || null,
+      items: cart.map(l => ({ product_id: l.id, qty: l.qty })), discount, pay, cname: customer.trim() || null, request: id, expected: total,
     });
-    if (error) { setMsg({ kind: "error", text: `Sale not saved: ${error.message}` }); setBusy(false); return; }
+    if (error) {
+      setBusy(false);
+      // no code: the answer was lost, so the sale may be saved. Keep the id and the cart as they are
+      if (!error.code) { setMsg({ kind: "error", text: "No answer from the server. Check the connection and complete the sale again. It will not be charged twice" }); return; }
+      setMsg({ kind: "error", text: `Sale not saved: ${error.message}` });
+      if (!error.message.includes("already saved")) { setRequest(""); loadProducts(true); }
+      return;
+    }
     // the sale is saved from here on: clear the cart first so it cannot be charged twice
-    setCart([]); setDiscountText(""); setCashText(""); setCustomer(""); setPay("cash"); setLastSale(sid);
+    open(EMPTY); setLastSale(sid);
     loadProducts();
-    const sale = await printReceipt(sid);
+    const sale = await print(sid);
     setBusy(false);
     if (!sale) { setMsg({ kind: "warn", text: "Sale saved, but the receipt did not print" }); return; }
     const change = pay === "cash" && cashText !== "" ? `. Change ${money(cash - Number(sale.total))}` : "";
@@ -158,11 +191,15 @@ export default function PosTerminal({ cashierName }: { cashierName: string }) {
       <section aria-label="Current sale" className="bg-white border-t lg:border-t-0 lg:border-l border-line flex flex-col min-h-0">
         <div className="p-4 pb-2 space-y-3">
           <Notice msg={msg}>{lastSale && !cart.length && !busy && (
-            <button className="btn-ghost" onClick={async () => { if (!await printReceipt(lastSale)) setMsg({ kind: "error", text: "Could not load the receipt. Try again" }); }}>Print again</button>)}</Notice>
+            <button className="btn-ghost" onClick={async () => { if (!await print(lastSale)) setMsg({ kind: "error", text: "Could not load the receipt. Try again" }); }}>Print again</button>)}</Notice>
           <div className="flex items-center justify-between min-h-11">
             <h2 className="!text-lg">Current sale{count > 0 && <span className="text-muted font-normal"> · {count} {count === 1 ? "item" : "items"}</span>}</h2>
-            {cart.length > 0 && <button className="btn-ghost" disabled={busy} onClick={() => { if (confirm("Remove all items from this sale?")) setCart([]); }}>Clear</button>}
+            {cart.length > 0 && <span className="flex gap-2"><button className="btn-ghost" disabled={busy} onClick={hold}>Hold</button>
+              <button className="btn-ghost" disabled={busy} onClick={() => { if (confirm("Remove all items from this sale?")) open(EMPTY); }}>Clear</button></span>}
           </div>
+          {held.length > 0 && <div role="group" aria-label="Held sales" className="flex gap-2 overflow-x-auto p-0.5">{held.map((h, i) => (
+            <button key={i} className={`${chip} border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100`} disabled={busy} onClick={() => resume(h)}>
+              Resume {h.customer.trim() || h.cart[0].name} · {money(h.cart.reduce((n, l) => n + l.price * l.qty, 0) - Number(h.discount))}</button>))}</div>}
         </div>
         {!cart.length && <div className="flex-1 grid place-content-center justify-items-center gap-3 p-8 text-muted"><Icon name="cart" size={32} /><p className="text-sm">Scan or pick a product to start</p></div>}
         {cart.length > 0 && <ul className="divide-y divide-line lg:flex-1 lg:min-h-24 overflow-auto px-4">{cart.map(l => (

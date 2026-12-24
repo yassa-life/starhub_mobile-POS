@@ -5,7 +5,7 @@ Next.js + Supabase. Free hosting: Vercel + Supabase free tier.
 ## Setup
 1. Create a Supabase project. In SQL editor run every file in `supabase/migrations/`, in number order.
 2. Settings > API > **Exposed schemas**: add `app`, `inventory`, `orders`.
-3. Authentication > Users: add your own user first — the **first user becomes super_admin**; later users are cashiers (change role in Admin > Users).
+3. Authentication > Users: add your own user first — the **first user becomes super_admin**; later users are cashiers and start switched off (set the role and tick Active in Admin > Users). Then turn off **Allow new users to sign up** in Authentication > Sign In / Providers, so strangers cannot create accounts.
 4. Copy `.env.example` to `.env.local`, fill URL + anon key. `npm run dev`.
 5. Deploy: import the repo in Vercel, set the same two env vars. Camera scanning needs HTTPS (Vercel provides it).
 
@@ -28,6 +28,10 @@ USB/Bluetooth scanners work as keyboard input in the POS box — no change neede
 
 ## Notes
 - Online checkout validation is in the database (prices come from the server, stock is locked). Add Vercel/Supabase rate limiting or a CAPTCHA if spam appears.
+- A sale or order is sent with an id and the total on screen: a retry after a lost connection is saved once, and a total that changed is refused.
+- The sale on screen and held sales are kept in that browser, so use one POS tab per till.
+- Reports > Till cash-up shows what the cash drawer should hold, before your opening float.
+- Product photos go to the public `products` storage bucket (created by migration 0010). Replaced photos are not deleted.
 - "Standard" exports use the shown (declared) cost only.
 
 ## Drizzle (database browser and typed schema)

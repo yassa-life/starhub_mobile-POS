@@ -11,7 +11,7 @@ export default async function Page() {
     <div className="card space-y-3">
       <h1>Users and roles</h1>
       <Notice msg={error ? { kind: "error", text: `Could not load users: ${error.message}` } : null} />
-      <p className="text-sm text-muted">Create the login in Supabase → Authentication → Users (the profile appears here as cashier), then set the role below.</p>
+      <p className="text-sm text-muted">Create the login in Supabase → Authentication → Users (it appears here as a cashier, switched off), then set the role and tick Active below.</p>
       {(data ?? []).map(u => <UserRow key={u.id} u={u} self={u.id === me.id} />)}
     </div>
   );
