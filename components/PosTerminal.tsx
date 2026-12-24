@@ -7,6 +7,7 @@ import Icon from "@/components/Icon";
 import ProductImage from "@/components/ProductImage";
 import Notice, { type Msg } from "@/components/Notice";
 import StockLeft from "@/components/StockLeft";
+import { allowSound } from "@/lib/beep";
 import { printReceipt } from "@/lib/receipt";
 import { cents, money, PAYMENT } from "@/lib/format";
 import { LEVELS, stockOutlook, type StockLevel } from "@/lib/stock";
@@ -127,31 +128,35 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
   // a search always looks through every category
   const matches = (products ?? []).filter(p => (term || !category || (category === LOW ? isLow(p) : p.category.trim() === category)) && `${p.name} ${p.sku ?? ""} ${p.barcode} ${p.category}`.toLowerCase().includes(term));
 
+  function say(m: NonNullable<Msg>) { setMsg(m); return m; }
+
   /** Says an item was not added. While saving, checkout repeats it in its own message. */
   function skip(what: string) {
     if (saving.current) missed.current.push(what);
-    setMsg({ kind: "warn", text: `${what} was not added. Scan it again` });
+    return say({ kind: "warn", text: `${what} was not added. Scan it again` });
   }
 
-  // always looks the product up again, so price and stock on screen are current
-  async function add(raw: string) {
+  // always looks the product up again, so price and stock on screen are current. Answers what happened, for the camera
+  async function add(raw: string): Promise<Msg> {
     const c = raw.trim();
-    if (!c) return;
-    if (saving.current) { skip(c); return; }
+    if (!c) return null;
+    if (saving.current) return skip(c);
     const at = shownSale.current;
     const quoted = `"${c.replace(/[\\"]/g, "\\$&")}"`;
     const { data, error } = await sb.schema("inventory").from("products")
       .select("id,name,selling_price,stock,active").or(`barcode.eq.${quoted},sku.eq.${quoted}`).limit(1).maybeSingle();
-    if (saving.current || at !== shownSale.current) { skip(data?.name ?? c); return; } // the sale changed during the lookup
-    if (error) { setMsg({ kind: "error", text: `Could not look up ${c}: ${error.message}` }); return; }
-    if (!data || !data.active) { setMsg({ kind: "warn", text: `No product found for “${c}”` }); return; }
+    if (saving.current || at !== shownSale.current) return skip(data?.name ?? c); // the sale changed during the lookup
+    if (error) return say({ kind: "error", text: `Could not look up ${c}: ${error.message}` });
+    if (!data || !data.active) return say({ kind: "warn", text: `No product found for “${c}”` });
     const inCart = cart.find(l => l.id === data.id)?.qty ?? 0;
-    if (data.stock < 1) { setMsg({ kind: "warn", text: `${data.name} is out of stock` }); return; }
-    setMsg(inCart >= data.stock ? { kind: "warn", text: `Only ${data.stock} of ${data.name} in stock` } : null);
+    if (data.stock < 1) return say({ kind: "warn", text: `${data.name} is out of stock` });
+    const full: Msg = inCart >= data.stock ? { kind: "warn", text: `Only ${data.stock} of ${data.name} in stock` } : null;
+    setMsg(full);
     const fresh = { id: data.id, name: data.name, price: Number(data.selling_price), stock: data.stock };
     setCart(cur => cur.some(l => l.id === fresh.id)
       ? cur.map(l => l.id === fresh.id ? { ...l, ...fresh, qty: Math.min(l.qty + 1, fresh.stock) } : l)
       : [...cur, { ...fresh, qty: 1 }]);
+    return full ?? { kind: "ok", text: `${data.name} added` };
   }
 
   function enter() {
@@ -248,7 +253,7 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
           <input ref={input} className="input text-lg !min-h-13" aria-label="Scan a barcode or search products" placeholder="Scan barcode or search by name"
             autoComplete="off" value={code} onChange={e => setCode(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter") enter(); }} />
-          <button className="btn-ghost" aria-expanded={camera} onClick={() => setCamera(c => !c)}>{camera ? "Close camera" : "Camera"}</button>
+          <button className="btn-ghost" aria-expanded={camera} onClick={() => { allowSound(); setCamera(c => !c); }}>{camera ? "Close camera" : "Camera"}</button>
         </div>
         {camera && <Scanner onScan={add} />}
         {(categories.length > 0 || lowCount > 0) && (
