@@ -42,10 +42,11 @@ export default function StickerManager({ canDesign }: { canDesign: boolean }) {
 
   useEffect(() => {
     (async () => {
-      const { data: t } = await sb.schema("app").from("sticker_templates").select("*").eq("is_default", true).limit(1).single();
+      const [{ data: t }, { data: p, error }] = await Promise.all([
+        sb.schema("app").from("sticker_templates").select("*").eq("is_default", true).limit(1).single(),
+        fetchAll<Prod>((a, b) => sb.schema("inventory").from("products")
+          .select("id,name,barcode,selling_price").order("created_at", { ascending: false }).order("id").range(a, b))]);
       if (t) { setTpl(t as Tpl); setLayout(JSON.stringify(t.layout, null, 1)); }
-      const { data: p, error } = await fetchAll<Prod>((a, b) => sb.schema("inventory").from("products")
-        .select("id,name,barcode,selling_price").order("created_at", { ascending: false }).order("id").range(a, b));
       setProds(p); setLoading(false);
       if (!t || error) setMsg({ kind: "error", text: "Could not load the sticker design or products. Reload the page" });
       const pre = new URLSearchParams(window.location.search).get("p");

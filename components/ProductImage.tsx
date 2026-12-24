@@ -9,7 +9,7 @@ export default function ProductImage({ src, alt = "", className = "" }: { src: s
     <span className={`grid place-items-center aspect-square overflow-hidden bg-page text-line ${className}`}>
       {src && broken !== src
         /* eslint-disable-next-line @next/next/no-img-element -- admins paste image URLs from any host */
-        ? <img src={src} alt={alt} loading="lazy" className="size-full object-cover" onError={() => setBroken(src)} />
+        ? <img src={src} alt={alt} loading="lazy" decoding="async" className="size-full object-cover" onError={() => setBroken(src)} />
         : <Star className="w-1/3" />}
     </span>
   );

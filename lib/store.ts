@@ -1,4 +1,6 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
+import { createClient as createAnonClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetchAll";
 
@@ -18,11 +20,13 @@ export const getProducts = cache(async () => {
 });
 
 /** Contact details from Admin > Receipts. The shop still works without them. */
-export const getStoreInfo = cache(async (): Promise<StoreInfo> => {
-  const sb = await createClient();
+// shortcut: edits show on the shop within 5 minutes; add revalidateTag("store-info") on save if that is too slow
+export const getStoreInfo = unstable_cache(async (): Promise<StoreInfo> => {
+  // no cookies: the details are public, so one cached copy serves every visitor
+  const sb = createAnonClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
   const { data } = await sb.from("store_info").select("*").maybeSingle();
   return data ?? {};
-});
+}, ["store-info"], { revalidate: 300, tags: ["store-info"] });
 
 export const categoriesOf = (products: StoreProduct[]) =>
   [...new Set(products.map(p => p.category.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
