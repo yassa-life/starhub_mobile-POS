@@ -7,7 +7,7 @@ import { renderTemplate } from "@/lib/template";
 type Db = ReturnType<typeof createClient>;
 
 /** The receipt design and shop details. */
-export async function loadReceiptSetup(sb: Db) {
+async function loadReceiptSetup(sb: Db) {
   const [{ data: tpl, error }, shop] = await Promise.all([
     sb.schema("app").from("invoice_templates").select("html,width_mm").eq("is_default", true).limit(1).single(), getShop(sb)]);
   if (!tpl) throw error;
@@ -15,9 +15,9 @@ export async function loadReceiptSetup(sb: Db) {
 }
 
 /** Prints a saved sale. Returns the sale, or null if it could not print. Without `cashier`, looks up who made the sale. */
-export async function printReceipt(sb: Db, id: string, setup: ReturnType<typeof loadReceiptSetup>, cashier?: string) {
+export async function printReceipt(sb: Db, id: string, cashier?: string) {
   const [{ data: sale }, ready] = await Promise.all([
-    sb.schema("orders").from("sales").select("*, sale_items(*)").eq("id", id).single(), setup.catch(() => null)]);
+    sb.schema("orders").from("sales").select("*, sale_items(*)").eq("id", id).single(), loadReceiptSetup(sb).catch(() => null)]);
   if (!sale || !ready) return null;
   if (cashier === undefined && sale.cashier_id)
     cashier = (await sb.schema("app").from("profiles").select("full_name").eq("id", sale.cashier_id).maybeSingle()).data?.full_name;

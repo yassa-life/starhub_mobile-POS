@@ -55,7 +55,7 @@ export default function Reports({ admin }: { admin: boolean }) {
         return (channel === "all" ? q : q.eq("channel", channel)).order("created_at").order("item_id").range(x, y);
       }),
       fetchAll<{ amount: number }>((x, y) => {
-        const q = sb.schema("orders").from("refunds").select("amount,sales!inner(channel)").gte("created_at", a).lt("created_at", b);
+        const q = sb.schema("orders").from("refunds").select("amount,sales!inner(channel)").eq("paid_out", true).gte("created_at", a).lt("created_at", b);
         return (channel === "all" ? q : q.eq("sales.channel", channel)).order("refund_no").range(x, y);
       }),
       sb.rpc("cash_up", { a, b }),
@@ -121,7 +121,7 @@ export default function Reports({ admin }: { admin: boolean }) {
         {admin && <Stat label="Real minus standard" v={realProfit - declaredProfit} hide={loading || !!err} />}
         <Stat label="Refunds paid out" v={paidBack} hide={loading || !!err} />
       </div>
-      <p className="text-sm text-muted">Revenue and profit already leave out refunded items, on the day of the original sale. Refunds paid out counts by the day the money went back.</p>
+      <p className="text-sm text-muted">Revenue and profit already leave out refunded items, on the day of the original sale. Refunds paid out counts by the day the money went back. Voided sales are in the till cash-up.</p>
       {!loading && !err && <div className="grid lg:grid-cols-2 gap-4 items-start">
         {channel !== "online" && <section className="card overflow-x-auto">
           <h2>Till cash-up</h2>

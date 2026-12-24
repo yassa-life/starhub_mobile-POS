@@ -24,6 +24,9 @@ export const refundsInOrders = orders.table("refunds", {
 	reason: text().notNull(),
 	byUser: uuid("by_user").default(sql`auth.uid()`),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	requestId: uuid("request_id"),
+	requestItems: jsonb("request_items"),
+	paidOut: boolean("paid_out").default(true).notNull(),
 }, (table) => [
 	index("refunds_created_idx").using("btree", table.createdAt.asc().nullsLast().op("timestamptz_ops")),
 	index("refunds_sale_id_idx").using("btree", table.saleId.asc().nullsLast().op("uuid_ops")),
@@ -33,6 +36,7 @@ export const refundsInOrders = orders.table("refunds", {
 			name: "refunds_sale_id_fkey"
 		}).onDelete("cascade"),
 	unique("refunds_refund_no_key").on(table.refundNo),
+	unique("refunds_request_id_key").on(table.requestId),
 	pgPolicy("refunds_read", { as: "permissive", for: "select", to: ["public"], using: sql`app.is_staff()` }),
 ]);
 
@@ -55,6 +59,7 @@ export const salesInOrders = orders.table("sales", {
 	voidReason: text("void_reason"),
 	requestId: uuid("request_id"),
 	voidedAt: timestamp("voided_at", { withTimezone: true, mode: 'string' }),
+	requestHash: text("request_hash"),
 }, (table) => [
 	index("sales_channel_status_created_idx").using("btree", table.channel.asc().nullsLast().op("enum_ops"), table.status.asc().nullsLast().op("enum_ops"), table.createdAt.desc().nullsFirst().op("timestamptz_ops")),
 	index("sales_created_at_idx").using("btree", table.createdAt.asc().nullsLast().op("timestamptz_ops")),
