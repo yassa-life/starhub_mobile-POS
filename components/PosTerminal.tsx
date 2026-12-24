@@ -156,7 +156,7 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
     setCart(cur => cur.some(l => l.id === fresh.id)
       ? cur.map(l => l.id === fresh.id ? { ...l, ...fresh, qty: Math.min(l.qty + 1, fresh.stock) } : l)
       : [...cur, { ...fresh, qty: 1 }]);
-    return full ?? { kind: "ok", text: `${data.name} added` };
+    return full ?? { kind: "ok", text: `${data.name} added${inCart ? `, now ${inCart + 1}` : ""}` };
   }
 
   function enter() {
@@ -255,7 +255,9 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
             onKeyDown={e => { if (e.key === "Enter") enter(); }} />
           <button className="btn-ghost" aria-expanded={camera} onClick={() => { allowSound(); setCamera(c => !c); }}>{camera ? "Close camera" : "Camera"}</button>
         </div>
-        {camera && <Scanner onScan={add} />}
+        {camera && <Scanner onScan={async c => { const m = await add(c); setMsg(m); return m; }} />}
+        {/* the camera takes the place of the products, so on a phone the sale is right below it. Searching shows them again */}
+        <div className={camera && !term ? "hidden" : "contents"}>
         {(categories.length > 0 || lowCount > 0) && (
           <div role="group" aria-label="Category" className="flex gap-2 overflow-x-auto shrink-0 p-0.5">
             {["", ...(lowCount || category === LOW ? [LOW] : []), ...categories].map(c => (
@@ -275,6 +277,7 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
         {!products && <p role="status" className="text-sm text-muted">Loading products…</p>}
         {products && !matches.length && <p className="text-sm text-muted">{term ? `Nothing matches “${code.trim()}”` : category === LOW ? "Everything has enough stock" : "No active products yet"}</p>}
         {matches.length > TILES && <p className="text-sm text-muted">Showing {TILES} of {matches.length}. Search to narrow the list</p>}
+        </div>
       </section>
 
       <section aria-label="Current sale" className="bg-surface border-t lg:border-t-0 lg:border-l border-line flex flex-col min-h-0">
@@ -293,7 +296,7 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
               Resume {h.customer.trim() || h.cart[0].name} · {money(h.cart.reduce((n, l) => n + l.price * l.qty, 0) - (canDiscount ? Number(h.discount) : 0))}</button>))}</div>}
         </div>
         {!cart.length && <div className="flex-1 grid place-content-center justify-items-center gap-3 p-8 text-muted"><Icon name="cart" size={32} /><p className="text-sm">Scan or pick a product to start</p></div>}
-        {cart.length > 0 && <ul inert={busy} className="divide-y divide-line lg:flex-1 lg:min-h-24 overflow-auto px-4">{cart.map(l => (
+        {cart.length > 0 && <ul inert={busy} className="divide-y divide-line lg:flex-1 lg:min-h-24 overflow-auto px-4">{(camera ? cart.toReversed() : cart).map(l => ( // newest first, next to the camera
           <li key={l.id} className="py-3 space-y-2">
             <div className="flex justify-between gap-3"><span className="font-medium break-words min-w-0">{l.name}</span><span className="num font-semibold">{money(l.price * l.qty)}</span></div>
             <div className="flex items-center gap-1">
