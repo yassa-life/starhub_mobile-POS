@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAll } from "@/lib/supabase/fetchAll";
 import Notice from "@/components/Notice";
-import { dateTime, money } from "@/lib/format";
+import { dateTime, money, PAYMENT } from "@/lib/format";
 
 type Line = { item_id: string; invoice_no: string; channel: string; created_at: string; name: string; qty: number; unit_price: number;
   declared_cost: number; revenue: number; declared_profit: number; real_cost?: number; real_profit?: number };
@@ -14,6 +14,8 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
 const localStart = (y: number, m: number, d: number) => new Date(y, m, d).toISOString();
 const CHANNEL: Record<string, string> = { store: "In-store", online: "Online" };
 const SHOWN = 500; // totals and exports always use every row
+const TOP = 10;
+type Till = { payment_method: string; sales: number; taken: number; paid_back: number };
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 export default function Reports({ admin }: { admin: boolean }) {
@@ -28,6 +30,7 @@ export default function Reports({ admin }: { admin: boolean }) {
   const [channel, setChannel] = useState("all");
   const [rows, setRows] = useState<Line[]>([]);
   const [paidBack, setPaidBack] = useState(0);
+  const [till, setTill] = useState<Till[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const latest = useRef(0); // ignore responses from superseded requests
@@ -46,7 +49,7 @@ export default function Reports({ admin }: { admin: boolean }) {
     const view = admin ? "report_lines_real" : "report_lines";
     const id = ++latest.current;
     setLoading(true);
-    const [{ data, error: e1 }, { data: refunds, error: e2 }] = await Promise.all([
+    const [{ data, error: e1 }, { data: refunds, error: e2 }, { data: cashUp, error: e3 }] = await Promise.all([
       fetchAll<Line>((x, y) => {
         const q = sb.schema("orders").from(view).select("*").gte("created_at", a).lt("created_at", b);
         return (channel === "all" ? q : q.eq("channel", channel)).order("created_at").order("item_id").range(x, y);
@@ -55,10 +58,12 @@ export default function Reports({ admin }: { admin: boolean }) {
         const q = sb.schema("orders").from("refunds").select("amount,sales!inner(channel)").gte("created_at", a).lt("created_at", b);
         return (channel === "all" ? q : q.eq("sales.channel", channel)).order("refund_no").range(x, y);
       }),
+      sb.rpc("cash_up", { a, b }),
     ]);
     if (id !== latest.current) return;
-    const error = e1 ?? e2;
+    const error = e1 ?? e2 ?? e3;
     setPaidBack(refunds.reduce((s, r) => s + Number(r.amount), 0));
+    setTill((cashUp ?? []) as Till[]);
     setRows(data); setErr(error ? `Could not load the report: ${error.message}` : ""); setLoading(false);
   }, [sb, admin, range, channel]);
   useEffect(() => { load(); }, [load]);
@@ -68,6 +73,13 @@ export default function Reports({ admin }: { admin: boolean }) {
   const declaredProfit = sum(r => Number(r.declared_profit));
   const realProfit = sum(r => Number(r.real_profit ?? 0));
 
+  const byProduct = new Map<string, { qty: number; revenue: number }>();
+  for (const r of rows) {
+    const p = byProduct.get(r.name) ?? { qty: 0, revenue: 0 };
+    byProduct.set(r.name, { qty: p.qty + Number(r.qty), revenue: p.revenue + Number(r.revenue) });
+  }
+  const top = [...byProduct].sort((a, b) => b[1].revenue - a[1].revenue).slice(0, TOP);
+
   function exportCsv(kind: "declared" | "real") {
     const head = ["Invoice", "Channel", "Date", "Item", "Qty", "Price", "Cost", "Revenue", "Profit"];
     const body = rows.map(r => kind === "real"
@@ -75,7 +87,7 @@ export default function Reports({ admin }: { admin: boolean }) {
       : [r.invoice_no, r.channel, new Date(r.created_at).toLocaleString(), r.name, r.qty, r.unit_price, r.declared_cost, r.revenue, r.declared_profit]);
     const csv = [head, ...body].map(l => l.map(csvCell).join(",")).join("\n");
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.href = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv" }));
     a.download = `sales-${kind}-${iso(new Date(range()[0]))}.csv`; a.click();
   }
 
@@ -110,6 +122,27 @@ export default function Reports({ admin }: { admin: boolean }) {
         <Stat label="Refunds paid out" v={paidBack} hide={loading || !!err} />
       </div>
       <p className="text-sm text-muted">Revenue and profit already leave out refunded items, on the day of the original sale. Refunds paid out counts by the day the money went back.</p>
+      {!loading && !err && <div className="grid lg:grid-cols-2 gap-4 items-start">
+        {channel !== "online" && <section className="card overflow-x-auto">
+          <h2>Till cash-up</h2>
+          <p className="text-sm text-muted mb-2">In-store only. Cash left plus your opening float should match the drawer</p>
+          <table className="w-full text-sm">
+            <thead><tr><th className="th">Paid by</th>{["Sales", "Taken", "Paid back", "Left"].map(h => <th key={h} className="th num">{h}</th>)}</tr></thead>
+            <tbody>{till.map(t => <tr key={t.payment_method}><td className="td">{PAYMENT[t.payment_method] ?? t.payment_method}</td><td className="td num">{t.sales}</td>
+              <td className="td num">{money(t.taken)}</td><td className="td num">{money(t.paid_back)}</td><td className="td num font-semibold">{money(t.taken - t.paid_back)}</td></tr>)}</tbody>
+          </table>
+          {!till.length && <p className="text-sm text-muted p-2">No till money in this period</p>}
+        </section>}
+        <section className="card overflow-x-auto">
+          <h2>Best sellers</h2>
+          <p className="text-sm text-muted mb-2">Top {TOP} products by revenue</p>
+          <table className="w-full text-sm">
+            <thead><tr><th className="th">Product</th><th className="th num">Sold</th><th className="th num">Revenue</th></tr></thead>
+            <tbody>{top.map(([name, p]) => <tr key={name}><td className="td">{name}</td><td className="td num">{p.qty}</td><td className="td num">{money(p.revenue)}</td></tr>)}</tbody>
+          </table>
+          {!top.length && <p className="text-sm text-muted p-2">No sales in this period</p>}
+        </section>
+      </div>}
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr>{["Invoice", "Date", "Channel", "Item"].map(h => <th key={h} className={`th ${h === "Channel" ? "max-xl:hidden" : ""}`}>{h}</th>)}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole, ROLE_LABEL } from "@/lib/auth/roles";
 import Icon, { Logo } from "@/components/Icon";
+import PendingOrders from "@/components/PendingOrders";
 import SignOut from "@/components/SignOut";
 
 export const metadata: Metadata = { title: "POS" };
@@ -13,9 +14,9 @@ export default async function PosLayout({ children }: { children: React.ReactNod
       <header className="no-print bg-ink text-white h-16 px-4 flex items-center gap-1">
         <h1 className="mr-auto !text-base"><Logo area="POS" /></h1>
         <span className="hidden md:inline text-sm text-slate-300 px-3">{p.full_name || ROLE_LABEL[p.role]}</span>
+        <Link href="/admin/orders" className="btn-dark"><Icon name="box" /><span className="max-sm:sr-only">Online orders</span><PendingOrders /></Link>
         {p.role === "cashier"
-          ? <><Link href="/admin/orders" className="btn-dark" aria-label="Online orders"><Icon name="box" /><span className="hidden sm:inline">Online orders</span></Link>
-            <Link href="/admin/reports" className="btn-dark" aria-label="Reports"><Icon name="chart" /><span className="hidden sm:inline">Reports</span></Link></>
+          ? <Link href="/admin/reports" className="btn-dark" aria-label="Reports"><Icon name="chart" /><span className="hidden sm:inline">Reports</span></Link>
           : <Link href="/admin" className="btn-dark"><Icon name="home" /> Admin</Link>}
         <SignOut className="btn-dark whitespace-nowrap" />
       </header>

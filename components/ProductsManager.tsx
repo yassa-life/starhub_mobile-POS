@@ -5,7 +5,7 @@ import { fetchAll } from "@/lib/supabase/fetchAll";
 import ProductImage from "@/components/ProductImage";
 import Modal from "@/components/Modal";
 import Notice, { type Msg } from "@/components/Notice";
-import { money } from "@/lib/format";
+import { dateTime, money } from "@/lib/format";
 
 type P = {
   id?: string; sku: string; barcode?: string; name: string; description: string; category: string;
@@ -16,6 +16,17 @@ type P = {
 const blank: P = { sku: "", name: "", description: "", category: "", selling_price: 0, declared_cost: 0,
   real_cost: 0, stock: 0, reorder_level: 0, image_url: "", online_visible: false, active: true };
 const NARROW_HIDE = ["Shown cost", "Profit (real)"]; // columns dropped on narrow screens; the edit form has both costs
+
+const PHOTO_PX = 1000;
+/** Phone photos are several MB; the shop never shows more than about 600px. */
+async function shrink(file: File) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, PHOTO_PX / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  return new Promise<Blob>((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("not an image")), "image/webp", 0.85));
+}
 
 export default function ProductsManager() {
   const sb = createClient();
@@ -51,6 +62,20 @@ export default function ProductsManager() {
     setBusy(false);
     if (error) { setErr(error.code === "23505" ? "Another product already uses this SKU or barcode" : error.message); load(); return; }
     setEdit(null); setMsg({ kind: "ok", text: `${edit.name.trim()} saved` }); load();
+  }
+  async function addPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // lets the same file be picked again after an error
+    if (!file) return;
+    setBusy(true); setErr("");
+    try {
+      const photo = await shrink(file);
+      const bucket = sb.storage.from("products");
+      const { data, error } = await bucket.upload(`${crypto.randomUUID()}.${photo.type.split("/")[1]}`, photo, { contentType: photo.type, cacheControl: "31536000" });
+      if (error) setErr(`Photo not uploaded: ${error.message}`);
+      else setEdit(cur => cur && { ...cur, image_url: bucket.getPublicUrl(data.path).data.publicUrl });
+    } catch { setErr("This file is not a photo the browser can read. Try a JPG or PNG"); }
+    setBusy(false);
   }
   const num = (k: keyof P) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setEdit({ ...edit!, [k]: Number(e.target.value) });
@@ -112,9 +137,14 @@ export default function ProductsManager() {
               {number("stock", "Stock", "1")}
               {number("reorder_level", "Reorder level", "1")}
             </div>
-            <label className="field">Image URL (online store)<input className="input" type="url" placeholder="https://" value={edit.image_url} onChange={txt("image_url")} /></label>
+            <div className="flex gap-3 items-end">
+              <ProductImage src={edit.image_url || null} className="w-20 rounded-lg shrink-0" />
+              <label className="field flex-1">Photo<input className="input" type="file" accept="image/*" disabled={busy} onChange={addPhoto} /></label>
+            </div>
+            <label className="field">Or a photo address<input className="input" type="url" placeholder="https://" value={edit.image_url} onChange={txt("image_url")} /></label>
             <label className="flex gap-2 items-center min-h-11 text-sm"><input type="checkbox" className="size-5 accent-accent" checked={edit.online_visible} onChange={e => setEdit({ ...edit, online_visible: e.target.checked })} /> Show in online store</label>
             <label className="flex gap-2 items-center min-h-11 text-sm"><input type="checkbox" className="size-5 accent-accent" checked={edit.active} onChange={e => setEdit({ ...edit, active: e.target.checked })} /> Active (can be sold)</label>
+            {edit.id && <StockHistory id={edit.id} />}
             <Notice msg={err ? { kind: "error", text: err } : null} />
             <div className="flex gap-2 justify-end">
               <button type="button" className="btn-ghost" onClick={() => setEdit(null)}>Cancel</button>
@@ -124,5 +154,28 @@ export default function ProductsManager() {
         </Modal>
       )}
     </div>
+  );
+}
+
+type Move = { id: number; delta: number; reason: string; ref: string | null; created_at: string };
+/** The latest stock changes of one product, loaded when opened. */
+function StockHistory({ id }: { id: string }) {
+  const [moves, setMoves] = useState<Move[] | null>(null);
+  const [err, setErr] = useState("");
+  async function load() {
+    const { data, error } = await createClient().schema("inventory").from("stock_movements")
+      .select("id,delta,reason,ref,created_at").eq("product_id", id).order("id", { ascending: false }).limit(30);
+    setErr(error ? `Could not load the history: ${error.message}` : ""); setMoves(data);
+  }
+  return (
+    <details className="text-sm" onToggle={e => { if (e.currentTarget.open) load(); }}>
+      <summary className="cursor-pointer py-2 font-medium">Stock history</summary>
+      {err ? <p role="alert" className="text-red-700">{err}</p> : !moves ? <p role="status" className="text-muted">Loading…</p> : !moves.length ? <p className="text-muted">No changes yet</p> : (
+        <ul className="divide-y divide-line max-h-56 overflow-auto">{moves.map(m => (
+          <li key={m.id} className="py-2 flex justify-between gap-3">
+            {/* order changes store the order's internal id, which means nothing to a person */}
+            <span><span className="first-letter:uppercase inline-block">{m.reason}</span>{m.ref && m.ref.length < 20 && ` ${m.ref}`}<span className="block text-muted">{dateTime(m.created_at)}</span></span>
+            <span className="num font-medium">{m.delta > 0 ? `+${m.delta}` : `−${-m.delta}`}</span></li>))}</ul>)}
+    </details>
   );
 }

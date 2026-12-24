@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Notice, { type Msg } from "@/components/Notice";
 import { printHtml } from "@/lib/print";
+import { loadReceiptSetup, printReceipt } from "@/lib/receipt";
 import { getShop } from "@/lib/shop";
 import { REFUND_SLIP, renderTemplate } from "@/lib/template";
 import { cents, dateTime, money, PAYMENT } from "@/lib/format";
@@ -69,6 +70,8 @@ export default function SalesManager() {
               {voided && <span className="badge !bg-red-50 !text-red-800">{s.channel === "store" ? "Voided" : "Cancelled"}</span>}
               {back > 0 && <span className="badge !bg-amber-50 !text-amber-900">Refunded {money(back)}</span>}
               <span className="flex-1 text-right tabular-nums font-semibold">LKR {money(s.total)}</span>
+              {!voided && <button className="btn-ghost" aria-label={`Print receipt ${s.invoice_no}`} onClick={async () => {
+                if (!await printReceipt(sb, s.id, loadReceiptSetup(sb))) setMsg({ kind: "error", text: "Could not load the receipt. Try again" }); }}>Print receipt</button>}
               {!voided && <button className="btn-ghost" aria-expanded={open === s.id} onClick={() => { setOpen(open === s.id ? "" : s.id); setMsg(null); }}>
                 {open === s.id ? "Close" : "Refund or void"}</button>}
             </div>
