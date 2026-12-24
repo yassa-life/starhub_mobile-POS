@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/client";
 import { fetchAll } from "@/lib/supabase/fetchAll";
 import ProductImage from "@/components/ProductImage";
 import Modal from "@/components/Modal";
+import BatchProducts from "@/components/BatchProducts";
 import Notice, { type Msg } from "@/components/Notice";
 import { dateTime, money } from "@/lib/format";
 
@@ -37,6 +38,7 @@ export default function ProductsManager({ canPrint }: { canPrint: boolean }) {
   const sb = createClient();
   const [rows, setRows] = useState<P[] | null>(null);
   const [edit, setEdit] = useState<P | null>(null);
+  const [batch, setBatch] = useState(false);
   const [q, setQ] = useState("");
   const [msg, setMsg] = useState<Msg>(null);
   const [err, setErr] = useState("");
@@ -70,18 +72,20 @@ export default function ProductsManager({ canPrint }: { canPrint: boolean }) {
     setEdit({ ...toRow(data, cost?.real_cost), stock_was: data.stock, request: crypto.randomUUID() });
   }
 
+  /** Saves one product. Returns what went wrong, or an empty text. */
+  async function store(p: { name: string; sku: string }) {
+    const { error } = await sb.rpc("save_product", { p: { ...p, name: p.name.trim(), sku: p.sku.trim() } });
+    // no code: the answer was lost, so it may be saved
+    return !error ? "" : !error.code ? "No answer from the server. Check the connection and save again. The stock will not change twice"
+      : error.code === "23505" ? "Another product already uses this SKU or barcode" : error.message;
+  }
   async function save(ev: React.FormEvent) {
     ev.preventDefault();
     if (!edit) return;
     setBusy(true); setErr("");
-    const { error } = await sb.rpc("save_product", { p: { ...edit, name: edit.name.trim(), sku: edit.sku.trim() } });
+    const failed = await store(edit);
     setBusy(false);
-    if (error) {
-      // no code: the answer was lost, so it may be saved
-      setErr(!error.code ? "No answer from the server. Check the connection and save again. The stock will not change twice"
-        : error.code === "23505" ? "Another product already uses this SKU or barcode" : error.message);
-      load(); return;
-    }
+    if (failed) { setErr(failed); load(); return; }
     setEdit(null); setMsg({ kind: "ok", text: `${edit.name.trim()} saved` }); load();
   }
   async function addPhoto(e: React.ChangeEvent<HTMLInputElement>) {
@@ -111,9 +115,10 @@ export default function ProductsManager({ canPrint }: { canPrint: boolean }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>Products</h1>
-        <button className="btn" onClick={() => open(blank)}>New product</button>
+        <div className="flex gap-2"><button className="btn-ghost" onClick={() => { setMsg(null); setBatch(true); }}>Add many</button>
+          <button className="btn" onClick={() => open(blank)}>New product</button></div>
       </div>
       <input className="input" type="search" aria-label="Search products" placeholder="Search name, SKU, barcode or category" value={q} onChange={e => setQ(e.target.value)} />
       <Notice msg={msg} />
@@ -141,6 +146,9 @@ export default function ProductsManager({ canPrint }: { canPrint: boolean }) {
         {shown.length > ROWS && <p className="text-sm text-muted p-2">Showing {ROWS} of {shown.length}. Search to narrow the list</p>}
         {rows && !shown.length && <p className="text-sm text-muted p-2">{q ? `Nothing matches “${q}”` : "No products yet. Add the first one"}</p>}
       </div>
+
+      {batch && <BatchProducts save={store} onClose={() => setBatch(false)}
+        onSaved={n => { setMsg({ kind: "ok", text: `${n} ${n === 1 ? "product" : "products"} saved` }); load(); }} />}
 
       {edit && (
         <Modal title={edit.id ? "Edit product" : "New product"} onClose={() => setEdit(null)}>
