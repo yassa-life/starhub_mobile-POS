@@ -1,6 +1,7 @@
 -- Self-check for 0010. Needs one active admin. Rolls back, but invoice numbers it used are skipped:
 --   docker exec -i supabase_db_star_hub_pos psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/safer_sales.sql
 begin;
+update app.settings set value = 'true' where key like 'feature:%';
 do $$
 declare pid uuid; sid uuid; req uuid := gen_random_uuid(); items jsonb; ok boolean; uid uuid := gen_random_uuid(); c record; web text;
 begin

@@ -1,6 +1,7 @@
 -- Self-check for 0011. Needs one active admin. Rolls back, but invoice and refund numbers it used are skipped:
 --   docker exec -i supabase_db_star_hub_pos psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/safe_retries.sql
 begin;
+update app.settings set value = 'true' where key like 'feature:%';
 create function pg_temp.fails(cmd text, expect text) returns void language plpgsql as $$
 begin
   execute cmd;

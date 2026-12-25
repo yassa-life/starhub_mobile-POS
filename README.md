@@ -31,6 +31,7 @@ Staff share one sign-in (`/login`), which opens the area for their role.
 USB/Bluetooth scanners work as keyboard input in the POS box — no change needed. The sticker printer prints through the browser at the template's mm size.
 
 ## Notes
+- Records in `orders` and `inventory` can only be changed through the database functions, not directly, not even by an owner. New write features need a function too.
 - Online checkout validation is in the database (prices come from the server, stock is locked). Add Vercel/Supabase rate limiting or a CAPTCHA if spam appears.
 - A sale or order is sent with an id and the total on screen: a retry after a lost connection is saved once, and a total that changed is refused.
 - The sale on screen and held sales are kept in that browser, so use one POS tab per till.
