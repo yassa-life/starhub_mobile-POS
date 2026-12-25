@@ -30,6 +30,11 @@ Staff share one sign-in (`/login`), which opens the area for their role.
 ## Devices
 USB/Bluetooth scanners work as keyboard input in the POS box — no change needed. The sticker printer prints through the browser at the template's mm size.
 
+## Tests
+They need the local Supabase containers. Run them one at a time: they set the same switches. The SQL tests roll back; the attack test removes what it made.
+- Database rules: `docker exec -i supabase_db_star_hub_pos psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/<name>.sql`
+- Break-in attempts as visitor, cashier and owner: `node --env-file=.env.local --test supabase/tests/attack.test.mjs`. Run it after every change to a policy or function.
+
 ## Notes
 - Records in `orders` and `inventory` can only be changed through the database functions, not directly, not even by an owner. New write features need a function too.
 - Online checkout validation is in the database (prices come from the server, stock is locked). Add Vercel/Supabase rate limiting or a CAPTCHA if spam appears.
