@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireRole } from "@/lib/auth/roles";
+import { can, requireFeature } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetchAll";
 import Notice from "@/components/Notice";
@@ -12,8 +12,9 @@ const DAY_MS = 86_400_000;
 const shopDay = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" }); // YYYY-MM-DD
 
 export default async function Overview() {
-  const p = await requireRole(["super_admin", "admin", "cashier"]);
-  if (p.role === "cashier") redirect("/admin/orders");
+  const p = await requireFeature("reports");
+  if (p.role === "cashier") redirect("/admin/sales");
+  const orders = can(p, "online_orders"), products = can(p, "products");
   const sb = await createClient();
   const today = new Date(`${shopDay(new Date())}T00:00:00+05:30`);
   const from = new Date(today.getTime() - (DAYS - 1) * DAY_MS);
@@ -44,8 +45,8 @@ export default async function Overview() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Stat label="Sales today (LKR)" value={money(days[DAYS - 1].total)} />
         <Stat label="Invoices today" value={new Set(todayLines.map(l => l.invoice_no)).size} />
-        <Stat label="Orders to confirm" value={waiting.count ?? 0} href="/admin/orders?status=pending" />
-        <Stat label="Low stock" value={low.length} href="/admin/products" />
+        {orders && <Stat label="Orders to confirm" value={waiting.count ?? 0} href="/admin/orders?status=pending" />}
+        <Stat label="Low stock" value={low.length} href={products ? "/admin/products" : undefined} />
       </div>
       <section className="card !p-5 space-y-4">
         <div><h2>Sales in the last {DAYS} days</h2><p className="text-sm text-muted">LKR per day, after refunds, in-store and online</p></div>
@@ -60,7 +61,7 @@ export default async function Overview() {
           {!recent.data?.length && <p className="text-sm text-muted py-3">No sales yet</p>}
         </section>
         <section className="card !p-5">
-          <div className="flex justify-between items-baseline"><h2>Low stock</h2><Link href="/admin/products" className="text-sm text-accent-dark hover:underline">All products</Link></div>
+          <div className="flex justify-between items-baseline"><h2>Low stock</h2>{products && <Link href="/admin/products" className="text-sm text-accent-dark hover:underline">All products</Link>}</div>
           <ul className="divide-y divide-line text-sm mt-2">{low.slice(0, 6).map(s => (
             <li key={s.id} className="py-3 flex justify-between gap-4"><span className="min-w-0 break-words font-medium">{s.name}</span><span className={`num ${s.stock < 1 ? "text-red-700" : ""}`}>{s.stock < 1 ? "Out of stock" : `${s.stock} left`}</span></li>))}</ul>
           {!low.length && <p className="text-sm text-muted py-3">Everything is above its reorder level</p>}

@@ -34,7 +34,7 @@ const TILES = 60; // enough to pick from; searching narrows the rest
 const SCAN_KEYS = 4, SCAN_MS = 50; // shortcut: a guess at scanner speed, raise SCAN_MS if a slow Bluetooth scanner gets no warning
 const NOTES = [500, 1000, 5000]; // LKR notes a customer is likely to hand over
 
-export default function PosTerminal({ cashierName }: { cashierName: string }) {
+export default function PosTerminal({ cashierName, canDiscount }: { cashierName: string; canDiscount: boolean }) {
   const sb = createClient();
   const [products, setProducts] = useState<Product[] | null>(null);
   const [cart, setCart] = useState<Line[]>([]);
@@ -56,7 +56,7 @@ export default function PosTerminal({ cashierName }: { cashierName: string }) {
   const missed = useRef<string[]>([]); // scanned while saving, so not in that sale
   const shownSale = useRef(0); // changes when another sale is put on screen
 
-  const discount = Number(discountText);
+  const discount = canDiscount ? Number(discountText) : 0;
   const cash = Number(cashText);
   const subtotal = cents(cart.reduce((s, l) => s + l.price * l.qty, 0));
   const total = cents(subtotal - discount);
@@ -249,7 +249,7 @@ export default function PosTerminal({ cashierName }: { cashierName: string }) {
           </div>
           {held.length > 0 && <div role="group" aria-label="Held sales" className="flex gap-2 overflow-x-auto p-0.5">{held.map((h, i) => (
             <button key={i} className={`${chip} border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100`} disabled={busy} onClick={() => resume(h)}>
-              Resume {h.customer.trim() || h.cart[0].name} · {money(h.cart.reduce((n, l) => n + l.price * l.qty, 0) - Number(h.discount))}</button>))}</div>}
+              Resume {h.customer.trim() || h.cart[0].name} · {money(h.cart.reduce((n, l) => n + l.price * l.qty, 0) - (canDiscount ? Number(h.discount) : 0))}</button>))}</div>}
         </div>
         {!cart.length && <div className="flex-1 grid place-content-center justify-items-center gap-3 p-8 text-muted"><Icon name="cart" size={32} /><p className="text-sm">Scan or pick a product to start</p></div>}
         {cart.length > 0 && <ul inert={busy} className="divide-y divide-line lg:flex-1 lg:min-h-24 overflow-auto px-4">{cart.map(l => (
@@ -273,8 +273,8 @@ export default function PosTerminal({ cashierName }: { cashierName: string }) {
                 <input className="sr-only" type="radio" name="pay" checked={pay === m} onChange={() => setPay(m)} />{PAYMENT[m]}</label>))}
           </fieldset>
           <div className="grid grid-cols-2 gap-2">
-            <label className="field">Discount<input className="input" type="number" inputMode="decimal" min={0} step="0.01" placeholder="0.00" aria-invalid={badDiscount}
-              value={discountText} onChange={e => setDiscountText(e.target.value)} /></label>
+            {canDiscount && <label className="field">Discount<input className="input" type="number" inputMode="decimal" min={0} step="0.01" placeholder="0.00" aria-invalid={badDiscount}
+              value={discountText} onChange={e => setDiscountText(e.target.value)} /></label>}
             {pay === "cash" && <label className="field">Cash received<input className="input" type="number" inputMode="decimal" min={0} step="0.01" placeholder="0.00" aria-invalid={shortCash}
               value={cashText} onChange={e => setCashText(e.target.value)} /></label>}
           </div>

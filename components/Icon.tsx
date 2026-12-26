@@ -14,6 +14,7 @@ const PATHS = {
   till: "M4 10h16v10H4zM7 10V4h10v6M8 14h.01M12 14h.01M16 14h.01M8 17h8",
   store: "M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5",
   arrow: "M5 12h14M13 6l6 6-6 6",
+  switches: "M8 7h9a4 4 0 0 1 0 8H7a4 4 0 0 1 0-8zM7 11h.01",
 };
 export type IconName = keyof typeof PATHS;
 

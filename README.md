@@ -14,7 +14,7 @@ Next.js + Supabase. Free hosting: Vercel + Supabase free tier.
 |---|---|---|
 | Online shop | `/` | Customers, no account needed |
 | POS | `/pos` | Staff |
-| Admin | `/admin` | admin and super_admin; cashiers see online orders and reports only |
+| Admin | `/admin` | admin and super_admin, by approved feature; cashiers see sales, reports and online orders |
 
 Staff share one sign-in (`/login`), which opens the area for their role.
 
@@ -23,9 +23,13 @@ Staff share one sign-in (`/login`), which opens the area for their role.
 - This limits fake orders but does not stop them. A product with 20 or fewer in stock can still be held until you cancel the order.
 
 ## Roles
-- **cashier**: /pos (scan, invoice), view online orders and standard reports. Never sees real cost (DB-enforced: `inventory.product_costs` and `orders.sale_item_costs` are admin-only).
-- **admin** (shown as Owner): products & pricing (real cost / shown cost / selling price), print stickers, reports with real + standard profit, manage online orders, refunds and voids (Admin > Sales).
-- **super_admin** (shown as Developer): everything + receipt and sticker designs, shop details, users/roles.
+- **cashier**: /pos (scan, invoice), look up and reprint sales, view online orders and standard reports. Never sees real cost (DB-enforced: `inventory.product_costs` and `orders.sale_item_costs` are admin-only).
+- **admin** (shown as Owner): only the features a developer approved: products & pricing (real cost / shown cost / selling price), stickers, reports with real + standard profit, online orders, refunds and voids (Admin > Sales), discounts.
+- **super_admin** (shown as Developer): everything, always + Features, receipt and sticker designs, shop details, users/roles.
+
+### Features (Admin > Features)
+Each switch is a row `feature:<name>` in `app.settings`; no row means not approved. The database enforces it (`app.can('<name>')` in the policies and functions), so hiding a menu item is never the only protection.
+To add one: insert its row in a migration, check `app.can('<name>')` in the policies and functions it needs, add its label to `lib/features.ts` and guard the page with `requireFeature`.
 
 ## Devices
 USB/Bluetooth scanners work as keyboard input in the POS box — no change needed. The sticker printer prints through the browser at the template's mm size.

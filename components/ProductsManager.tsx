@@ -32,7 +32,7 @@ async function shrink(file: File) {
   return new Promise<Blob>((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("not an image")), "image/webp", 0.85));
 }
 
-export default function ProductsManager() {
+export default function ProductsManager({ canPrint }: { canPrint: boolean }) {
   const sb = createClient();
   const [rows, setRows] = useState<P[] | null>(null);
   const [edit, setEdit] = useState<P | null>(null);
@@ -133,7 +133,7 @@ export default function ProductsManager() {
               <td className="td num">{r.stock <= r.reorder_level && <span className="badge !bg-red-50 !text-red-800 mr-2">{r.stock < 1 ? "Out" : "Low"}</span>}{r.stock}</td>
               <td className="td"><div className="flex gap-2 justify-end">
                 <button className="btn-ghost" aria-label={`Edit ${r.name}`} disabled={busy} onClick={() => open(r)}>Edit</button>
-                <a className="btn-ghost" aria-label={`Print stickers for ${r.name}`} href={`/admin/stickers?p=${r.id}`}>Stickers</a></div></td>
+                {canPrint && <a className="btn-ghost" aria-label={`Print stickers for ${r.name}`} href={`/admin/stickers?p=${r.id}`}>Stickers</a>}</div></td>
             </tr>))}</tbody>
         </table>
         {!rows && <p role="status" className="text-sm text-muted p-2">Loading…</p>}

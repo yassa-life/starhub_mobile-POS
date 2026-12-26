@@ -1,7 +1,7 @@
-import { requireRole } from "@/lib/auth/roles";
+import { can, requireFeature } from "@/lib/auth/roles";
 import ProductsManager from "@/components/ProductsManager";
 
 export default async function Page() {
-  await requireRole(["super_admin", "admin"]);
-  return <ProductsManager />;
+  const p = await requireFeature("products");
+  return <ProductsManager canPrint={can(p, "stickers")} />;
 }

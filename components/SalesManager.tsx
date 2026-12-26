@@ -18,7 +18,7 @@ type Sale = {
 
 const refunded = (i: Item) => i.refund_items.reduce((s, r) => s + r.qty, 0);
 
-export default function SalesManager() {
+export default function SalesManager({ canRefund }: { canRefund: boolean }) {
   const sb = createClient();
   const [sales, setSales] = useState<Sale[] | null>(null);
   const [q, setQ] = useState("");
@@ -76,7 +76,7 @@ export default function SalesManager() {
               <span className="flex-1 text-right tabular-nums font-semibold">LKR {money(s.total)}</span>
               {!voided && <button className="btn-ghost" aria-label={`Print receipt ${s.invoice_no}`} onClick={async () => {
                 if (!await printReceipt(sb, s.id)) setMsg({ kind: "error", text: "Could not load the receipt. Try again" }); }}>Print receipt</button>}
-              {!voided && <button className="btn-ghost" aria-expanded={open === s.id} onClick={() => { setOpen(open === s.id ? "" : s.id); setMsg(null); if (!requests[s.id]) newRequest(s.id); }}>
+              {canRefund && !voided && <button className="btn-ghost" aria-expanded={open === s.id} onClick={() => { setOpen(open === s.id ? "" : s.id); setMsg(null); if (!requests[s.id]) newRequest(s.id); }}>
                 {open === s.id ? "Close" : "Refund or void"}</button>}
             </div>
             <p className="text-muted">{PAYMENT[s.payment_method] ?? s.payment_method}{s.customer_name ? ` · ${s.customer_name}` : ""}

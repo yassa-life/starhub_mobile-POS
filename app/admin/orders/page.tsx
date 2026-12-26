@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireRole, isAdmin } from "@/lib/auth/roles";
+import { requireFeature, isAdmin } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 import OrderStatus from "@/components/OrderStatus";
 import Notice from "@/components/Notice";
@@ -12,7 +12,7 @@ const TONE: Record<string, string> = {
 };
 
 export default async function Page({ searchParams }: PageProps<"/admin/orders">) {
-  const p = await requireRole(["super_admin", "admin", "cashier"]);
+  const p = await requireFeature("online_orders");
   const { status } = await searchParams;
   const current = STATES.find(s => s === status);
   const sb = await createClient();
