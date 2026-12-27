@@ -8,7 +8,7 @@ export type StoreProduct = {
   id: string; name: string; description: string; category: string; selling_price: number;
   image_url: string | null; in_stock: boolean; stock: number; created_at?: string;
 };
-export type StoreInfo = { name?: string | null; address?: string | null; phone?: string | null };
+export type StoreInfo = { name?: string | null; address?: string | null; phone?: string | null; open?: boolean };
 
 /** Every product in the online shop, by name. Loaded once per request. */
 // shortcut: search and filters run on the full list, move them into the query past a few thousand products
@@ -19,7 +19,7 @@ export const getProducts = cache(async () => {
   return data;
 });
 
-// shortcut: edits show on the shop within 5 minutes; add revalidateTag("store-info") on save if that is too slow
+// Admin > Features and Admin > Receipts clear this when something changes
 const cachedStoreInfo = unstable_cache(async (): Promise<StoreInfo> => {
   // no cookies: the details are public, so one cached copy serves every visitor
   const sb = createAnonClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);

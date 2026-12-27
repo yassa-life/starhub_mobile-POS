@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import Link from "next/link";
 import { Logo } from "@/components/Icon";
 import Notice from "@/components/Notice";
 
@@ -39,7 +38,6 @@ export default function Login() {
         <Notice msg={err ? { kind: "error", text: err } : null} />
         <button className="btn w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
-      <Link href="/" className="text-sm text-muted hover:underline py-2">Go to the online shop</Link>
     </main>
   );
 }

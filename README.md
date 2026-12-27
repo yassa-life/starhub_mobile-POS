@@ -12,7 +12,7 @@ Next.js + Supabase. Free hosting: Vercel + Supabase free tier.
 ## Three separate areas
 | Area | Address | Who |
 |---|---|---|
-| Online shop | `/` | Customers, no account needed |
+| Online shop | `/` | Customers, no account needed. **On hold** until a developer opens it in Admin > Features |
 | POS | `/pos` | Staff |
 | Admin | `/admin` | admin and super_admin, by approved feature; cashiers see sales, reports and online orders |
 

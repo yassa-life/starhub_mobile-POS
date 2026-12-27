@@ -12,3 +12,9 @@ export async function setFeature(feature: Feature, on: boolean): Promise<string 
   updateTag("store-info"); // visitors see the shop open or close at once
   return error && error.message;
 }
+
+/** Shows new shop details to visitors at once. */
+export async function refreshStoreInfo() {
+  await requireRole(["super_admin"]);
+  updateTag("store-info");
+}

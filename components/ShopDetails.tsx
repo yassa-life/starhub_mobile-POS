@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { refreshStoreInfo } from "@/app/admin/features/actions";
 import { createClient } from "@/lib/supabase/client";
 import Notice, { type Msg } from "@/components/Notice";
 
@@ -22,6 +23,7 @@ export default function ShopDetails() {
     e.preventDefault();
     setBusy(true);
     const { error } = await sb.schema("app").from("settings").upsert({ key: "shop", value: shop });
+    if (!error) await refreshStoreInfo().catch(() => {}); // saved either way; visitors then see it within 5 minutes
     setBusy(false);
     setMsg(error ? { kind: "error", text: error.message } : { kind: "ok", text: "Shop details saved. The next receipt uses them" });
   }

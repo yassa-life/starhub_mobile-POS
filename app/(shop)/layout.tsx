@@ -2,16 +2,28 @@ import Form from "next/form";
 import Link from "next/link";
 import Icon, { Logo } from "@/components/Icon";
 import { CartLink, CartProvider } from "@/components/shop/CartProvider";
+import { getProfile } from "@/lib/auth/roles";
 import { categoriesOf, getProducts, getStoreInfo } from "@/lib/store";
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
   // a failed load is reported by the page itself, which has the "Try again" screen
   const [products, info] = await Promise.all([getProducts().catch(() => []), getStoreInfo()]);
+  // the database refuses orders and hides products too; developers can still look around
+  const closed = info.open === false;
+  if (closed && (await getProfile().catch(() => null))?.role !== "super_admin") return (
+    <main className="min-h-dvh grid place-content-center justify-items-center gap-6 p-4 text-center">
+      <Logo />
+      <div className="space-y-2 max-w-sm"><h1>Our online shop is not open yet</h1>
+        <p className="text-muted">Please visit us in store{info.phone ? <> or call <a className="text-accent-dark underline" href={`tel:${info.phone.replace(/[^\d+]/g, "")}`}>{info.phone}</a></> : ""}</p>
+        {info.address && <p className="text-muted">{info.address}</p>}</div>
+      <Link href="/login" className="btn-ghost">Staff sign in</Link>
+    </main>);
   const categories = categoriesOf(products);
   return (
     <CartProvider>
       <div className="min-h-dvh flex flex-col bg-white">
         <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:m-2 btn">Skip to content</a>
+        {closed && <p role="status" className="bg-amber-100 text-amber-950 text-sm text-center px-4 py-2">The shop is on hold. Only developers can see it. <Link className="underline" href="/admin/features">Open it in Features</Link></p>}
         <header className="sticky top-0 z-10 bg-white border-b border-line">
           <div className="shop-width py-3 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Link href="/" aria-label="Star Hub home" className="mr-auto md:mr-0"><Logo /></Link>
