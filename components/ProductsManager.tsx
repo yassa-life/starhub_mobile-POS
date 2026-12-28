@@ -19,6 +19,7 @@ const blank: P = { sku: "", name: "", description: "", category: "", selling_pri
 /** A database row with the empty values the form needs. */
 const toRow = (p: P, realCost?: number): P => ({ ...p, sku: p.sku ?? "", image_url: p.image_url ?? "",
   selling_price: Number(p.selling_price), declared_cost: Number(p.declared_cost), real_cost: Number(realCost ?? 0) });
+const ROWS = 100; // drawing thousands of rows makes typing slow; searching narrows the rest
 const NARROW_HIDE = ["Shown cost", "Profit (real)"]; // columns dropped on narrow screens; the edit form has both costs
 
 const PHOTO_PX = 1000;
@@ -121,7 +122,7 @@ export default function ProductsManager({ canPrint }: { canPrint: boolean }) {
           <thead><tr><th className="th">Product</th>
             {["Selling", "Shown cost", "Real cost", "Profit (real)", "Stock"].map(h => <th key={h} className={`th num ${NARROW_HIDE.includes(h) ? "max-xl:hidden" : ""}`}>{h}</th>)}
             <th className="th"><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody>{shown.map(r => (
+          <tbody>{shown.slice(0, ROWS).map(r => (
             <tr key={r.id}>
               <td className="td"><div className="flex items-center gap-3 min-w-44"><ProductImage src={r.image_url || null} className="w-11 rounded-lg shrink-0" />
                 <span><span className="font-medium">{r.name}</span> {!r.active && <span className="badge">Inactive</span>} {r.active && r.online_visible && <span className="badge !bg-teal-50 !text-accent-dark">Online</span>}
@@ -137,6 +138,7 @@ export default function ProductsManager({ canPrint }: { canPrint: boolean }) {
             </tr>))}</tbody>
         </table>
         {!rows && <p role="status" className="text-sm text-muted p-2">Loading…</p>}
+        {shown.length > ROWS && <p className="text-sm text-muted p-2">Showing {ROWS} of {shown.length}. Search to narrow the list</p>}
         {rows && !shown.length && <p className="text-sm text-muted p-2">{q ? `Nothing matches “${q}”` : "No products yet. Add the first one"}</p>}
       </div>
 

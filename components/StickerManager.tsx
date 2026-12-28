@@ -11,6 +11,8 @@ type Item = { type: "text" | "barcode"; field: string; x: number; y: number; w: 
 type Tpl = { id: string; name: string; width_mm: number; height_mm: number; layout: Item[] };
 type Prod = { id: string; name: string; barcode: string; selling_price: number };
 
+const ROWS = 100; // searching narrows the rest
+
 function barcodeSvg(code: string) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   JsBarcode(s, code, { format: "CODE128", displayValue: true, fontSize: 12, margin: 0, height: 40 });
@@ -50,7 +52,8 @@ export default function StickerManager({ canDesign }: { canDesign: boolean }) {
       setProds(p); setLoading(false);
       if (!t || error) setMsg({ kind: "error", text: "Could not load the sticker design or products. Reload the page" });
       const pre = new URLSearchParams(window.location.search).get("p");
-      if (pre) setQty({ [pre]: 1 });
+      const chosen = p.find(x => x.id === pre);
+      if (chosen) { setQty({ [chosen.id]: 1 }); setQ(chosen.barcode); }
     })();
   }, [sb]);
 
@@ -91,12 +94,13 @@ export default function StickerManager({ canDesign }: { canDesign: boolean }) {
           <div className="overflow-auto max-h-[60dvh]">
             <table className="w-full text-sm">
               <thead><tr><th className="th">Product</th><th className="th">Barcode</th><th className="th">Quantity</th></tr></thead>
-              <tbody>{shown.map(p => (
+              <tbody>{shown.slice(0, ROWS).map(p => (
                 <tr key={p.id}><td className="td">{p.name}</td><td className="td font-mono whitespace-nowrap">{p.barcode}</td>
                   <td className="td"><input className="input !w-20" type="number" inputMode="numeric" min={0} max={500} aria-label={`Stickers for ${p.name}`} value={qty[p.id] ?? 0}
                     onFocus={e => e.target.select()} onChange={e => setQty({ ...qty, [p.id]: Math.max(0, Math.min(500, Math.floor(Number(e.target.value)))) })} /></td></tr>))}</tbody>
             </table>
             {loading && <p role="status" className="text-sm text-muted p-2">Loading…</p>}
+            {shown.length > ROWS && <p className="text-sm text-muted p-2">Showing {ROWS} of {shown.length}. Search to narrow the list</p>}
             {!loading && !shown.length && <p className="text-sm text-muted p-2">No products to show</p>}
           </div>
         </div>

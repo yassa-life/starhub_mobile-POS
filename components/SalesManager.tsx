@@ -18,6 +18,12 @@ type Sale = {
 
 const refunded = (i: Item) => i.refund_items.reduce((s, r) => s + r.qty, 0);
 
+/** What was typed as the invoice numbers it can mean: "12" is INV-000012 or WEB-00012. */
+function invoiceNumbers(typed: string) {
+  const n = typed.match(/\d+/)?.[0].replace(/^0+(?=\d)/, "") ?? "";
+  return [typed.toUpperCase(), `INV-${n.padStart(6, "0")}`, `WEB-${n.padStart(5, "0")}`];
+}
+
 export default function SalesManager({ canRefund }: { canRefund: boolean }) {
   const sb = createClient();
   const [sales, setSales] = useState<Sale[] | null>(null);
@@ -33,7 +39,7 @@ export default function SalesManager({ canRefund }: { canRefund: boolean }) {
     let query = sb.schema("orders").from("sales")
       .select("id,invoice_no,channel,status,subtotal,discount,total,payment_method,customer_name,created_at,void_reason,sale_items(id,name,qty,unit_price,refund_items(qty)),refunds(refund_no,amount,reason,paid_out,created_at,refund_items(qty,sale_items(name)))")
       .order("created_at", { ascending: false }).limit(50);
-    if (search) query = query.ilike("invoice_no", `%${search.replace(/[%_\\]/g, "\\$&")}%`);
+    if (search) query = query.in("invoice_no", invoiceNumbers(search)); // exact, so it stays instant with any number of sales
     const { data, error } = await query;
     if (error) setMsg({ kind: "error", text: `Could not load sales: ${error.message}` });
     setSales(cur => error ? cur ?? [] : data as unknown as Sale[]); // an open refund form must survive a failed reload
@@ -55,7 +61,7 @@ export default function SalesManager({ canRefund }: { canRefund: boolean }) {
     <div className="space-y-4">
       <h1>Sales</h1>
       <form className="flex gap-2" onSubmit={e => { e.preventDefault(); setSearch(q.trim()); }}>
-        <input className="input" type="search" aria-label="Invoice number" placeholder="Invoice number, for example INV-000012" value={q} onChange={e => setQ(e.target.value)} />
+        <input className="input" type="search" aria-label="Invoice number" placeholder="Invoice number, for example 12 or INV-000012" value={q} onChange={e => setQ(e.target.value)} />
         <button className="btn-ghost">Search</button>
       </form>
       <Notice msg={msg} />

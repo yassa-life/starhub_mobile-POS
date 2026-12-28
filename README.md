@@ -7,7 +7,7 @@ Next.js + Supabase. Free hosting: Vercel + Supabase free tier.
 2. Settings > API > **Exposed schemas**: add `app`, `inventory`, `orders`.
 3. Authentication > Users: add your own user first — the **first user becomes super_admin**; later users are cashiers and start switched off (set the role and tick Active in Admin > Users). Then, in Authentication > Sign In / Providers, turn off **Allow new users to sign up**, so strangers cannot create accounts, and set the minimum password length to 10.
 4. Copy `.env.example` to `.env.local`, fill URL + anon key. `npm run dev`.
-5. Deploy: import the repo in Vercel, set the same two env vars. Camera scanning needs HTTPS (Vercel provides it).
+5. Deploy: import the repo in Vercel, set the same two env vars, and choose the function region closest to your Supabase project (each page asks the database at least once). Camera scanning needs HTTPS (Vercel provides it).
 
 ## Three separate areas
 | Area | Address | Who |
@@ -41,6 +41,7 @@ They need the local Supabase containers. Run them one at a time: they set the sa
 
 ## Notes
 - Records in `orders` and `inventory` can only be changed through the database functions, not directly, not even by an owner. New write features need a function too.
+- Report totals come from `sales_report` and `overview` in the database. Never add them up in the browser: Supabase returns at most 1000 rows per request and stops after 8 seconds.
 - Online checkout validation is in the database (prices come from the server, stock is locked). Add Vercel/Supabase rate limiting or a CAPTCHA if spam appears.
 - A sale or order is sent with an id and the total on screen: a retry after a lost connection is saved once, and a total that changed is refused.
 - The sale on screen and held sales are kept in that browser, so use one POS tab per till.

@@ -1,13 +1,16 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAll } from "@/lib/supabase/fetchAll";
 import Icon from "@/components/Icon";
 import ProductImage from "@/components/ProductImage";
-import Scanner from "@/components/Scanner";
 import Notice, { type Msg } from "@/components/Notice";
 import { printReceipt } from "@/lib/receipt";
 import { cents, money, PAYMENT } from "@/lib/format";
+
+// the camera reader is large and most tills use a USB scanner, so it loads when the camera is opened
+const Scanner = dynamic(() => import("@/components/Scanner"), { ssr: false, loading: () => <p role="status" className="text-sm text-muted">Starting the camera…</p> });
 
 type Line = { id: string; name: string; price: number; qty: number; stock: number };
 type Product = { id: string; name: string; sku: string | null; barcode: string; category: string; selling_price: number; stock: number; image_url: string | null };
@@ -32,6 +35,7 @@ function refresh(lines: Line[], products: Product[]) {
 
 const TILES = 60; // enough to pick from; searching narrows the rest
 const SCAN_KEYS = 4, SCAN_MS = 50; // shortcut: a guess at scanner speed, raise SCAN_MS if a slow Bluetooth scanner gets no warning
+const isOld = (loadedAt: number) => Date.now() - loadedAt > 5 * 60_000; // how old the product list may get before a sale refreshes it
 const NOTES = [500, 1000, 5000]; // LKR notes a customer is likely to hand over
 
 export default function PosTerminal({ cashierName, canDiscount }: { cashierName: string; canDiscount: boolean }) {
@@ -54,6 +58,7 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
   const input = useRef<HTMLInputElement>(null);
   const saving = useRef(false); // true while the sale on screen is being saved
   const missed = useRef<string[]>([]); // scanned while saving, so not in that sale
+  const loadedAt = useRef(0); // when the product list was last read
   const shownSale = useRef(0); // changes when another sale is put on screen
 
   const discount = canDiscount ? Number(discountText) : 0;
@@ -69,6 +74,7 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
     const { data, error } = await fetchAll<Product>((a, b) => sb.schema("inventory").from("products")
       .select("id,name,sku,barcode,category,selling_price,stock,image_url").eq("active", true).order("name").order("id").range(a, b));
     if (error) setMsg({ kind: "error", text: `Could not load products: ${error.message}` });
+    else loadedAt.current = Date.now();
     setProducts(cur => error ? cur ?? [] : data);
     if (!lines || error || at !== shownSale.current || saving.current) return;
     const text = refresh(lines, data).notes.join(". ");
@@ -195,7 +201,10 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
     }
     // the sale is saved from here on: clear the cart first so it cannot be charged twice
     open(EMPTY); setLastSale(sid);
-    loadProducts();
+    // take the sold items off the tiles here: reading every product again after each sale is slow with a big list.
+    // scanning or tapping an item always reads its own price and stock again
+    if (isOld(loadedAt.current)) loadProducts();
+    else setProducts(cur => cur && cur.map(p => ({ ...p, stock: p.stock - (cart.find(l => l.id === p.id)?.qty ?? 0) })));
     const sale = await printReceipt(sb, sid, cashierName);
     setBusy(false);
     if (!sale) { setMsg({ kind: "warn", text: "Sale saved, but the receipt did not print" + notAdded }); return; }
