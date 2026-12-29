@@ -1,15 +1,45 @@
 @import "tailwindcss";
 
+/* Every colour is light-dark(light, dark). The browser picks one from color-scheme below. */
 @theme {
-  --color-ink: #0f172a;
-  --color-muted: #526077;
-  --color-line: #dbe1e9;
-  --color-control: #94a3b8;
-  --color-page: #f3f5f8;
-  --color-accent: #0f766e;
+  --color-ink: light-dark(#0f172a, #e6ebf3);
+  --color-muted: light-dark(#526077, #a3b1c6);
+  --color-line: light-dark(#dbe1e9, #2a3850);
+  --color-control: light-dark(#7d8ca3, #64748b);
+  --color-page: light-dark(#f3f5f8, #0b1120);
+  --color-surface: light-dark(#ffffff, #141d2f);
+  --color-hover: light-dark(#eef2f6, #1e2a40);
+  --color-bar: light-dark(#0f172a, #070c17); /* the POS header, dark in both themes */
+  --color-accent: #0f766e; /* behind white text */
   --color-accent-dark: #115e59;
-  --color-chart: #00897b;
+  --color-link: light-dark(#115e59, #5eead4); /* accent as text */
+  --color-chart: light-dark(#00897b, #26a69a);
+
+  /* Tailwind's own shades for notices and badges, with the light and dark ends swapped in the dark theme */
+  --color-teal-50: light-dark(#f0fdfa, #10302f);
+  --color-teal-100: light-dark(#ccfbf1, #134e4a);
+  --color-amber-50: light-dark(#fffbeb, #33240b);
+  --color-amber-100: light-dark(#fef3c7, #45300d);
+  --color-amber-200: light-dark(#fde68a, #6b4a0f);
+  --color-amber-300: light-dark(#fcd34d, #92620e);
+  --color-amber-800: light-dark(#92400e, #fcd34d);
+  --color-amber-900: light-dark(#78350f, #fde68a);
+  --color-amber-950: light-dark(#451a03, #fef3c7);
+  --color-red-50: light-dark(#fef2f2, #3a1619);
+  --color-red-300: light-dark(#fca5a5, #8c2f35);
+  --color-red-700: light-dark(#b91c1c, #fca5a5);
+  --color-red-800: light-dark(#991b1b, #fca5a5);
+  --color-red-900: light-dark(#7f1d1d, #fecaca);
+  --color-green-50: light-dark(#f0fdf4, #11301f);
+  --color-green-300: light-dark(#86efac, #2b6b45);
+  --color-green-800: light-dark(#166534, #86efac);
+  --color-green-900: light-dark(#14532d, #bbf7d0);
 }
+
+/* follows the device until someone picks a theme; the choice is a cookie, so the server already sends the right one */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 /* in a layer, so Tailwind utilities on an element can override these */
 @layer components {
@@ -17,16 +47,16 @@
   h1 { font-size: 1.5rem; line-height: 2rem; font-weight: 600; }
   h2 { font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
 
-  .input { width: 100%; min-height: 2.75rem; border: 1px solid var(--color-control); border-radius: .5rem; padding: .5rem .75rem; background: #fff; font-size: 1rem; }
-  .input::placeholder { color: #64748b; }
+  .input { width: 100%; min-height: 2.75rem; border: 1px solid var(--color-control); border-radius: .5rem; padding: .5rem .75rem; background: var(--color-surface); font-size: 1rem; }
+  .input::placeholder { color: light-dark(#64748b, #94a3b8); }
   .field { display: grid; min-width: 0; font-size: .875rem; font-weight: 500; }
   .field > .input { margin-top: .25rem; font-weight: 400; }
 
   .btn, .btn-ghost { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; border-radius: .5rem; padding: .5rem 1rem; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .15s; }
   .btn { background: var(--color-accent); color: #fff; }
   .btn:hover { background: var(--color-accent-dark); }
-  .btn-ghost { border: 1px solid var(--color-control); background: #fff; }
-  .btn-ghost:hover { background: #eef2f6; }
+  .btn-ghost { border: 1px solid var(--color-control); background: var(--color-surface); }
+  .btn-ghost:hover { background: var(--color-hover); }
   .btn-icon { width: 2.75rem; padding: 0; font-size: 1.25rem; }
   .btn-dark { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; border-radius: .5rem; padding: .5rem .75rem; font-size: .875rem; color: #cbd5e1; cursor: pointer; }
   .btn-dark:hover { background: #1e293b; color: #fff; }
@@ -36,13 +66,13 @@
   .shop-width { width: 100%; max-width: 80rem; margin-inline: auto; padding-inline: 1rem; }
   @media (min-width: 48rem) { .shop-width { padding-inline: 2rem; } }
 
-  .card { position: relative; background: #fff; border: 1px solid var(--color-line); border-radius: .75rem; padding: 1rem; }
+  .card { position: relative; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-line); border-radius: .75rem; padding: 1rem; }
   .th { text-align: left; padding: .5rem; font-weight: 500; color: var(--color-muted); border-bottom: 1px solid var(--color-line); white-space: nowrap; }
   .td { padding: .5rem; border-bottom: 1px solid var(--color-line); }
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .badge { display: inline-block; border-radius: .25rem; padding: .125rem .5rem; font-size: .75rem; font-weight: 500; background: #e8edf3; color: #334155; white-space: nowrap; }
+  .badge { display: inline-block; border-radius: .25rem; padding: .125rem .5rem; font-size: .75rem; font-weight: 500; background: light-dark(#e8edf3, #2a3850); color: light-dark(#334155, #cbd5e1); white-space: nowrap; }
 
-  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px; }
 }
 
-@media print { .no-print { display: none !important; } body { background: #fff; } }
+@media print { :root, :root[data-theme] { color-scheme: light; } .no-print { display: none !important; } body { background: #fff; } }

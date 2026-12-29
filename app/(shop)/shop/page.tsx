@@ -32,7 +32,7 @@ export default async function Shop({ searchParams }: PageProps<"/shop">) {
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="!text-2xl break-words">{q ? `Results for “${q}”` : category || "All products"}</h1>
-        <p className="text-muted">{found.length} {found.length === 1 ? "product" : "products"}{q && <> · <Link href="/shop" className="text-accent-dark hover:underline">Clear search</Link></>}</p>
+        <p className="text-muted">{found.length} {found.length === 1 ? "product" : "products"}{q && <> · <Link href="/shop" className="text-link hover:underline">Clear search</Link></>}</p>
       </div>
       <ShopFilters categories={categoriesOf(all)} />
       {found.length ? <ProductGrid products={found.slice(0, shown)} /> : (

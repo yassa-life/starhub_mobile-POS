@@ -39,14 +39,14 @@ export default async function Overview() {
       </section>
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         <section className="card !p-5">
-          <div className="flex justify-between items-baseline"><h2>Latest sales</h2><Link href="/admin/sales" className="text-sm text-accent-dark hover:underline">All sales</Link></div>
+          <div className="flex justify-between items-baseline"><h2>Latest sales</h2><Link href="/admin/sales" className="text-sm text-link hover:underline">All sales</Link></div>
           <ul className="divide-y divide-line text-sm mt-2">{(recent.data ?? []).map(s => (
             <li key={s.id} className="py-3 flex justify-between gap-4"><span><span className="font-medium">{s.invoice_no}</span> {s.status === "cancelled" && <span className="badge !bg-red-50 !text-red-800">{s.channel === "store" ? "Voided" : "Cancelled"}</span>}
               <span className="block text-muted">{s.channel === "store" ? "In-store" : "Online"} · {dateTime(s.created_at)}</span></span><span className="num font-medium">{money(s.total)}</span></li>))}</ul>
           {!recent.data?.length && <p className="text-sm text-muted py-3">No sales yet</p>}
         </section>
         <section className="card !p-5">
-          <div className="flex justify-between items-baseline"><h2>Low stock</h2>{products && <Link href="/admin/products" className="text-sm text-accent-dark hover:underline">All products</Link>}</div>
+          <div className="flex justify-between items-baseline"><h2>Low stock</h2>{products && <Link href="/admin/products" className="text-sm text-link hover:underline">All products</Link>}</div>
           <ul className="divide-y divide-line text-sm mt-2">{low.map(s => (
             <li key={s.id} className="py-3 flex justify-between gap-4"><span className="min-w-0 break-words font-medium">{s.name}</span><span className={`num ${s.stock < 1 ? "text-red-700" : ""}`}>{s.stock < 1 ? "Out of stock" : `${s.stock} left`}</span></li>))}</ul>
           {!low.length && <p className="text-sm text-muted py-3">Everything is above its reorder level</p>}

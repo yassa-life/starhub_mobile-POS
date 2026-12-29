@@ -230,12 +230,12 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
           <div role="group" aria-label="Category" className="flex gap-2 overflow-x-auto shrink-0 p-0.5">
             {["", ...categories].map(c => (
               <button key={c} aria-pressed={category === c} onClick={() => { setCategory(c); setCode(""); }}
-                className={`${chip} ${category === c ? "bg-ink border-ink text-white" : "bg-white border-control hover:bg-[#eef2f6]"}`}>{c || "All"}</button>))}
+                className={`${chip} ${category === c ? "bg-ink border-ink text-page" : "bg-surface border-control hover:bg-hover"}`}>{c || "All"}</button>))}
           </div>)}
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 auto-rows-max content-start max-h-[45dvh] lg:max-h-none lg:flex-1 min-h-0 overflow-auto p-0.5">
           {matches.slice(0, TILES).map(p => (
             <button key={p.id} disabled={p.stock < 1} onClick={() => { add(p.barcode); setCode(""); }}
-              className="rounded-xl border border-line bg-white p-3 text-left text-sm flex flex-col gap-2 min-h-24 cursor-pointer transition-colors hover:border-accent hover:bg-teal-50 active:bg-teal-100 disabled:cursor-not-allowed disabled:bg-page disabled:text-muted disabled:border-line">
+              className="rounded-xl border border-line bg-surface p-3 text-left text-sm flex flex-col gap-2 min-h-24 cursor-pointer transition-colors hover:border-accent hover:bg-teal-50 active:bg-teal-100 disabled:cursor-not-allowed disabled:bg-page disabled:text-muted disabled:border-line">
               <span className="flex-1 w-full flex gap-3"><span className="font-medium flex-1 min-w-0 break-words">{p.name}</span>
                 {p.image_url && <ProductImage src={p.image_url} className="size-12 rounded-lg shrink-0" />}</span>
               <span className="w-full flex flex-wrap items-baseline justify-between gap-x-2 tabular-nums"><span className="text-base font-semibold">{money(p.selling_price)}</span>
@@ -247,7 +247,7 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
         {matches.length > TILES && <p className="text-sm text-muted">Showing {TILES} of {matches.length}. Search to narrow the list</p>}
       </section>
 
-      <section aria-label="Current sale" className="bg-white border-t lg:border-t-0 lg:border-l border-line flex flex-col min-h-0">
+      <section aria-label="Current sale" className="bg-surface border-t lg:border-t-0 lg:border-l border-line flex flex-col min-h-0">
         <div className="p-4 pb-2 space-y-3">
           <Notice msg={msg}>{lastSale && !cart.length && !busy && (
             <button className="btn-ghost" onClick={async () => { focusScan(); if (!await printReceipt(sb, lastSale, cashierName)) setMsg({ kind: "error", text: "Could not load the receipt. Try again" }); }}>Print again</button>)}</Notice>
@@ -278,7 +278,7 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
           <fieldset className="grid grid-cols-2 gap-2">
             <legend className="sr-only">Payment</legend>
             {["cash", "card"].map(m => (
-              <label key={m} className="btn-ghost has-checked:border-accent has-checked:bg-teal-50 has-checked:text-accent-dark has-focus-visible:outline-2 has-focus-visible:outline-accent">
+              <label key={m} className="btn-ghost has-checked:border-accent has-checked:bg-teal-50 has-checked:text-link has-focus-visible:outline-2 has-focus-visible:outline-accent">
                 <input className="sr-only" type="radio" name="pay" checked={pay === m} onChange={() => setPay(m)} />{PAYMENT[m]}</label>))}
           </fieldset>
           <div className="grid grid-cols-2 gap-2">
@@ -289,7 +289,7 @@ export default function PosTerminal({ cashierName, canDiscount }: { cashierName:
           </div>
           {pay === "cash" && cart.length > 0 && !badDiscount && total > 0 && (
             <div role="group" aria-label="Quick cash" className="flex gap-2 overflow-x-auto p-0.5">
-              {quickCash.map(n => <button key={n} className={`${chip} tabular-nums border-control bg-white hover:bg-[#eef2f6]`} onClick={() => setCashText(String(n))}>{n === total ? "Exact" : n.toLocaleString("en-LK")}</button>)}
+              {quickCash.map(n => <button key={n} className={`${chip} tabular-nums border-control bg-surface hover:bg-hover`} onClick={() => setCashText(String(n))}>{n === total ? "Exact" : n.toLocaleString("en-LK")}</button>)}
             </div>)}
           {badDiscount && <p role="alert" className="text-sm text-red-700">Discount must be between 0 and {money(subtotal)}</p>}
           {shortCash && <p role="alert" className="text-sm text-red-700">Cash received is {money(total - cash)} short</p>}

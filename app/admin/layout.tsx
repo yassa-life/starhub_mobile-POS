@@ -4,6 +4,7 @@ import { can, requireRole, ROLE_LABEL } from "@/lib/auth/roles";
 import Icon, { Logo } from "@/components/Icon";
 import NavLinks, { type NavGroup } from "@/components/NavLinks";
 import SignOut from "@/components/SignOut";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -30,15 +31,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ].filter(g => g.links.length > 0);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <header className="no-print bg-white border-b lg:border-b-0 lg:border-r border-line px-4 py-3 lg:px-3 lg:py-5 flex flex-col gap-3 lg:gap-6 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto">
+      <header className="no-print bg-surface border-b lg:border-b-0 lg:border-r border-line px-4 py-3 lg:px-3 lg:py-5 flex flex-col gap-3 lg:gap-6 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto">
         <div className="flex items-center gap-2 lg:px-3">
           <span className="mr-auto"><Logo area={admin ? "Admin" : "Staff"} /></span>
-          <span className="lg:hidden flex gap-2"><Link href="/pos" className="btn-ghost">POS</Link><SignOut /></span>
+          <span className="lg:hidden flex gap-2"><ThemeToggle /><Link href="/pos" className="btn-ghost">POS</Link><SignOut /></span>
         </div>
         <NavLinks groups={groups} />
         <div className="hidden lg:flex flex-col gap-1 mt-auto border-t border-line pt-4 text-sm">
           <Link href="/pos" className="btn gap-2 mb-2"><Icon name="till" /> Open POS</Link>
           {can(p, "online_shop") && <Link href="/" className="flex items-center gap-2.5 rounded-lg px-3 min-h-10 hover:bg-page"><Icon name="store" /> View online shop</Link>}
+          <ThemeToggle className="flex items-center gap-2.5 rounded-lg px-3 min-h-10 hover:bg-page cursor-pointer">Light or dark theme</ThemeToggle>
           <div className="flex items-center gap-2 px-3 pt-2">
             <span className="flex-1 min-w-0"><span className="block font-medium truncate">{p.full_name || ROLE_LABEL[p.role]}</span>
               {p.full_name && <span className="block text-muted">{ROLE_LABEL[p.role]}</span>}</span>

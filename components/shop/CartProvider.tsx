@@ -45,7 +45,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div role="status" className="fixed inset-x-4 bottom-4 sm:left-auto sm:w-96 z-20">
         {toast && (
-          <div className="flex items-center gap-4 rounded-xl bg-ink text-white pl-4 pr-2 py-2 shadow-lg">
+          <div className="flex items-center gap-4 rounded-xl bg-ink text-page pl-4 pr-2 py-2 shadow-lg">
             <span className="flex-1 min-w-0 truncate text-sm">{toast}</span>
             <Link href="/cart" className="btn-ghost text-ink" onClick={() => setToast("")}>View cart</Link>
           </div>)}

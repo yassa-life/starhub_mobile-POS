@@ -74,7 +74,7 @@ export default function CheckoutForm() {
         </fieldset>
       </div>
       <section aria-label="Order summary" className="rounded-xl bg-page p-6 space-y-4 lg:sticky lg:top-36">
-        <div className="flex justify-between items-baseline"><h2>Your order</h2><Link href="/cart" className="text-sm text-accent-dark hover:underline">Change</Link></div>
+        <div className="flex justify-between items-baseline"><h2>Your order</h2><Link href="/cart" className="text-sm text-link hover:underline">Change</Link></div>
         <ul className="space-y-2 text-sm">{lines.map(l => (
           <li key={l.id} className="flex justify-between gap-4"><span className="min-w-0 break-words">{l.name} <span className="text-muted">× {l.qty}</span></span><span className="num">{money(l.selling_price * l.qty)}</span></li>))}</ul>
         <p className="flex justify-between text-lg font-semibold border-t border-line pt-4"><span>Total</span><span className="tabular-nums">LKR {money(total)}</span></p>

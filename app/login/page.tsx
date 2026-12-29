@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Logo } from "@/components/Icon";
 import Notice from "@/components/Notice";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function Login() {
   const router = useRouter();
@@ -29,7 +30,8 @@ export default function Login() {
   }
 
   return (
-    <main className="min-h-dvh grid place-content-center justify-items-center gap-6 p-4">
+    <main className="relative min-h-dvh grid place-content-center justify-items-center gap-6 p-4">
+      <div className="absolute top-4 right-4"><ThemeToggle /></div>
       <Logo />
       <form onSubmit={submit} className="card w-[calc(100vw-2rem)] max-w-sm !p-6 space-y-4">
         <div><h1>Staff sign in</h1><p className="text-sm text-muted">Cashiers open the POS. Owners open the admin</p></div>

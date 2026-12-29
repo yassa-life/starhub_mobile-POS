@@ -44,7 +44,7 @@ export default function InvoiceDesigner() {
       </div>
       <div className="card">
         <h2 className="mb-3">Preview with sample data</h2>
-        <div className="bg-white border border-line mx-auto p-1" style={{ width: `${width}mm`, maxWidth: "100%" }} dangerouslySetInnerHTML={{ __html: preview }} />
+        <div className="bg-white text-black scheme-light border border-line mx-auto p-1" style={{ width: `${width}mm`, maxWidth: "100%" }} dangerouslySetInnerHTML={{ __html: preview }} />
       </div>
       </div>
     </div>

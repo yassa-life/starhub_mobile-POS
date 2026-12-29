@@ -21,7 +21,7 @@ export default function NavLinks({ groups }: { groups: NavGroup[] }) {
           {g.links.map(l => {
             const on = l.href === "/admin" ? path === l.href : path.startsWith(l.href);
             return <Link key={l.href} href={l.href} aria-current={on ? "page" : undefined}
-              className={`flex items-center gap-2.5 rounded-lg px-3 min-h-11 lg:min-h-10 whitespace-nowrap -outline-offset-2 ${on ? "bg-teal-50 text-accent-dark font-medium" : "text-ink hover:bg-page"}`}><Icon name={l.icon} />{l.label}{l.href === "/admin/orders" && <PendingOrders />}</Link>;
+              className={`flex items-center gap-2.5 rounded-lg px-3 min-h-11 lg:min-h-10 whitespace-nowrap -outline-offset-2 ${on ? "bg-teal-50 text-link font-medium" : "text-ink hover:bg-page"}`}><Icon name={l.icon} />{l.label}{l.href === "/admin/orders" && <PendingOrders />}</Link>;
           })}
         </div>))}
     </nav>

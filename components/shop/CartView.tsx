@@ -42,7 +42,7 @@ export default function CartView() {
             <p className="flex justify-between text-lg font-semibold"><span>Total</span><span className="tabular-nums">LKR {money(total)}</span></p>
             <p className="text-sm text-muted">Delivery is not included. We confirm it when we call you</p>
             <Link href="/checkout" className="btn w-full">Go to checkout</Link>
-            <Link href="/shop" className="block text-center text-sm text-accent-dark hover:underline py-2">Continue shopping</Link>
+            <Link href="/shop" className="block text-center text-sm text-link hover:underline py-2">Continue shopping</Link>
           </section>
         </div>)}
     </div>

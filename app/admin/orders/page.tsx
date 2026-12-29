@@ -7,7 +7,7 @@ import { dateTime, money, PAYMENT } from "@/lib/format";
 
 const STATES = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
 const TONE: Record<string, string> = {
-  pending: "!bg-amber-50 !text-amber-900", confirmed: "!bg-teal-50 !text-accent-dark", shipped: "!bg-teal-50 !text-accent-dark",
+  pending: "!bg-amber-50 !text-amber-900", confirmed: "!bg-teal-50 !text-link", shipped: "!bg-teal-50 !text-link",
   delivered: "!bg-green-50 !text-green-900", cancelled: "!bg-red-50 !text-red-800",
 };
 
@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/orders">)
       <nav aria-label="Order status" className="flex gap-2 overflow-x-auto text-sm p-0.5">
         {[undefined, ...STATES].map(s => (
           <Link key={s ?? "all"} href={s ? `/admin/orders?status=${s}` : "/admin/orders"} aria-current={s === current ? "page" : undefined}
-            className={`rounded-full border px-4 py-2.5 capitalize whitespace-nowrap ${s === current ? "bg-ink border-ink text-white" : "bg-white border-control hover:bg-[#eef2f6]"}`}>{s ?? "All"}</Link>))}
+            className={`rounded-full border px-4 py-2.5 capitalize whitespace-nowrap ${s === current ? "bg-ink border-ink text-page" : "bg-surface border-control hover:bg-hover"}`}>{s ?? "All"}</Link>))}
       </nav>
       <Notice msg={error ? { kind: "error", text: `Could not load orders: ${error.message}` } : null} />
       {(orders ?? []).map(o => {
@@ -43,7 +43,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/orders">)
           </div>
           <div className="grid md:grid-cols-2 gap-4">
             <div className="space-y-1 break-words"><p className="font-medium">{o.customer_name}</p>
-              {o.customer_phone && <p><a className="text-accent-dark hover:underline" href={`tel:${o.customer_phone.replace(/[^\d+]/g, "")}`}>{o.customer_phone}</a></p>}
+              {o.customer_phone && <p><a className="text-link hover:underline" href={`tel:${o.customer_phone.replace(/[^\d+]/g, "")}`}>{o.customer_phone}</a></p>}
               <p className="text-muted">{o.customer_address}</p>{o.notes && <p className="text-muted">Note: {o.notes}</p>}</div>
             <div><ul className="space-y-1">{items.map(i => <li key={i.id} className="flex justify-between gap-4"><span className="min-w-0 break-words">{i.name} <span className="text-muted">{i.qty} × {money(i.unit_price)}</span></span><span className="num">{money(i.qty * i.unit_price)}</span></li>)}</ul>
               {back > 0 && <p className="text-amber-900 mt-2">Some items were refunded. This shows what is left (LKR {money(back)} taken off)</p>}

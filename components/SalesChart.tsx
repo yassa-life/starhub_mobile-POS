@@ -28,7 +28,7 @@ export default function SalesChart({ days }: { days: DaySales[] }) {
               </div>))}
           </div>
           {at !== null && (
-            <div className="absolute top-0 -translate-x-1/2 rounded-lg bg-ink text-white px-3 py-2 whitespace-nowrap pointer-events-none"
+            <div className="absolute top-0 -translate-x-1/2 rounded-lg bg-ink text-page px-3 py-2 whitespace-nowrap pointer-events-none"
               style={{ left: `${Math.min(88, Math.max(12, (at + 0.5) / days.length * 100))}%` }}>
               <span className="block text-sm font-semibold">LKR {money(days[at].total)}</span>{days[at].label}</div>)}
         </div>

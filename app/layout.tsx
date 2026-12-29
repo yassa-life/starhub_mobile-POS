@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -17,10 +18,12 @@ export const metadata: Metadata = {
   description: "Order online from Star Hub and pay on delivery or by bank transfer",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const theme = (await cookies()).get("theme")?.value; // set by ThemeToggle; without it the page follows the device
   return (
     <html
       lang="en"
+      data-theme={theme === "dark" || theme === "light" ? theme : undefined}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>

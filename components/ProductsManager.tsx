@@ -125,7 +125,7 @@ export default function ProductsManager({ canPrint }: { canPrint: boolean }) {
           <tbody>{shown.slice(0, ROWS).map(r => (
             <tr key={r.id}>
               <td className="td"><div className="flex items-center gap-3 min-w-44"><ProductImage src={r.image_url || null} className="w-11 rounded-lg shrink-0" />
-                <span><span className="font-medium">{r.name}</span> {!r.active && <span className="badge">Inactive</span>} {r.active && r.online_visible && <span className="badge !bg-teal-50 !text-accent-dark">Online</span>}
+                <span><span className="font-medium">{r.name}</span> {!r.active && <span className="badge">Inactive</span>} {r.active && r.online_visible && <span className="badge !bg-teal-50 !text-link">Online</span>}
                   <span className="block text-muted">{r.category && `${r.category} · `}<span className="whitespace-nowrap">{r.barcode}</span></span></span></div></td>
               <td className="td num">{money(r.selling_price)}</td>
               <td className="td num max-xl:hidden">{money(r.declared_cost)}</td>

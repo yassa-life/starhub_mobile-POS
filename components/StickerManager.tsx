@@ -110,7 +110,7 @@ export default function StickerManager({ canDesign }: { canDesign: boolean }) {
             <label className="field">Width (mm)<input className="input" type="number" min={1} value={tpl.width_mm} onChange={e => setTpl({ ...tpl, width_mm: Number(e.target.value) })} /></label>
             <label className="field">Height (mm)<input className="input" type="number" min={1} value={tpl.height_mm} onChange={e => setTpl({ ...tpl, height_mm: Number(e.target.value) })} /></label>
           </div>}
-          <div className="border border-line rounded-lg p-3 bg-page overflow-auto"><div className="bg-white w-fit" role="img" aria-label="Sticker preview" dangerouslySetInnerHTML={{ __html: preview }} /></div>
+          <div className="border border-line rounded-lg p-3 bg-page overflow-auto"><div className="bg-white text-black scheme-light w-fit" role="img" aria-label="Sticker preview" dangerouslySetInnerHTML={{ __html: preview }} /></div>
           <label className="field">Layout (JSON)<textarea className="input font-mono !text-sm h-48" spellCheck={false} value={layout} onChange={e => setLayout(e.target.value)} /></label>
           <p className="text-sm text-muted">Each element has a type (text or barcode), a field (name, barcode or price), x, y, w and h in mm, and optionally size in pt and bold</p>
           <button className="btn-ghost" disabled={!tpl || !(tpl.width_mm > 0) || !(tpl.height_mm > 0)} onClick={saveTpl}>Save design</button>
