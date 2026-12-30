@@ -41,6 +41,7 @@ They need the local Supabase containers. Run them one at a time: they set the sa
 
 ## Notes
 - Records in `orders` and `inventory` can only be changed through the database functions, not directly, not even by an owner. New write features need a function too.
+- `proxy.ts` sends a strict content security policy. A new outside service (analytics, maps, payments) must be added there, or the browser blocks it.
 - Report totals come from `sales_report` and `overview` in the database. Never add them up in the browser: Supabase returns at most 1000 rows per request and stops after 8 seconds.
 - Online checkout validation is in the database (prices come from the server, stock is locked). Add Vercel/Supabase rate limiting or a CAPTCHA if spam appears.
 - A sale or order is sent with an id and the total on screen: a retry after a lost connection is saved once, and a total that changed is refused.

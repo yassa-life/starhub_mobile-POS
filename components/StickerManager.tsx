@@ -24,9 +24,9 @@ function barcodeSvg(code: string) {
 function stickerHtml(t: Tpl, p: Prod) {
   const val: Record<string, string> = { name: p.name, barcode: p.barcode, price: `LKR ${money(p.selling_price)}` };
   const parts = t.layout.map(i => {
-    const box = `position:absolute;left:${i.x}mm;top:${i.y}mm;width:${i.w}mm;height:${i.h}mm;overflow:hidden;`;
+    const box = `position:absolute;left:${+i.x}mm;top:${+i.y}mm;width:${+i.w}mm;height:${+i.h}mm;overflow:hidden;`; // + keeps markup out
     const inner = i.type === "barcode" ? barcodeSvg(val.barcode)
-      : `<div style="font:${i.bold ? "bold " : ""}${i.size ?? 9}pt sans-serif;white-space:nowrap">${(val[i.field] ?? "").replace(/</g, "&lt;")}</div>`;
+      : `<div style="font:${i.bold ? "bold " : ""}${+(i.size ?? 9)}pt sans-serif;white-space:nowrap">${(val[i.field] ?? "").replace(/</g, "&lt;")}</div>`;
     return `<div style="${box}">${inner}</div>`;
   }).join("");
   return `<div style="position:relative;width:${t.width_mm}mm;height:${t.height_mm}mm;page-break-after:always;overflow:hidden">${parts}</div>`;

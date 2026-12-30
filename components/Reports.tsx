@@ -16,7 +16,8 @@ const SHOWN = 500; // totals and exports always use every row
 const PAGE = 1000; // Supabase returns at most 1000 rows per request
 type Totals = { lines: number; revenue: number; declared_profit: number; real_profit: number | null; paid_back: number; top: { name: string; qty: number; revenue: number }[] };
 type Till = { payment_method: string; sales: number; taken: number; paid_back: number };
-const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+// text starting with = + - @ would run as a formula when the file is opened in Excel
+const csvCell = (v: unknown) => `"${(typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v ?? "")).replace(/"/g, '""')}"`;
 
 export default function Reports({ admin }: { admin: boolean }) {
   const sb = createClient();
